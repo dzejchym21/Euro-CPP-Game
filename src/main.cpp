@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "Match.hpp"
+#include "MatchRenderer.hpp"
 #include <algorithm>
 
 int main() {
@@ -22,11 +23,19 @@ int main() {
     Texture2D puckTex2 = LoadTexture("assets/pucks/gre.png");
     SetTextureFilter(puckTex2, TEXTURE_FILTER_BILINEAR);
 
-    Team leftTeam("Poland", "POL", Side::Left, Formation::F1_2_2, puckTex1, puckTex1);
-    Team rightTeam("Greece", "GRE", Side::Right, Formation::F1_3_1, puckTex2, puckTex2);
+    Texture2D scoreBoard = LoadTexture("assets/scoreboard/matchScore.png");
+    SetTextureFilter(scoreBoard, TEXTURE_FILTER_BILINEAR);
+    Texture2D stadiumTex = LoadTexture("assets/stadium.png");
+    SetTextureFilter(stadiumTex, TEXTURE_FILTER_BILINEAR);
+    Texture2D goalTex = LoadTexture("assets/goal.png");
+    SetTextureFilter(goalTex, TEXTURE_FILTER_BILINEAR);
+
+    Team leftTeam("Poland", "POL", Side::Left, Formation::F1_3_1, puckTex1, puckTex1);
+    Team rightTeam("Greece", "GRE", Side::Right, Formation::F1_2_2, puckTex2, puckTex2);
 
     MatchRules rules{ false, std::chrono::seconds(180), std::chrono::seconds(60) };
     Match match(std::move(leftTeam), std::move(rightTeam), rules);
+    MatchRenderer renderer(stadiumTex, pitchTex, goalTex, scoreBoard, euroFont, virtualWidth, virtualHeight);
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
@@ -44,54 +53,14 @@ int main() {
         };
 
         match.update(dt, virtualMouse);
-
-        const auto& pitch = match.getPitch();
-        Rectangle bounds = pitch.getBounds();
-        float centerX = bounds.x + bounds.width / 2.0f;
-
-        int totalSec = match.getDisplayMatchSeconds();
-        int minutes = totalSec / 60;
-        int seconds = totalSec % 60;
+        renderer.update(dt, match);
 
         BeginTextureMode(target);
-        ClearBackground(DARKBLUE);
-
-        Rectangle sourceRect = { 0.0f, 0.0f, (float)pitchTex.width, (float)pitchTex.height };
-        DrawTexturePro(pitchTex, sourceRect, bounds, { 0.0f, 0.0f }, 0.0f, WHITE);
-
-        DrawTextEx(euroFont,
-                   TextFormat("%s %d  :  %d %s",
-                              match.getLeftTeam().getShortName().c_str(),
-                              match.getScoreLeft(),
-                              match.getScoreRight(),
-                              match.getRightTeam().getShortName().c_str()),
-                   {centerX - 150.0f, 30.0f}, 46, 2.0f, WHITE);
-
-        DrawTextEx(euroFont, TextFormat("%02d:%02d", minutes, seconds), {centerX - 42.0f, 76.0f}, 26, 2.0f, YELLOW);
-
-        if (match.isFinished()) {
-            DrawTextEx(euroFont, "KONIEC MECZU!", {centerX - 160.0f, 330.0f}, 54, 2.0f, GOLD);
-        }
-
-        match.getAim().draw();
-
-        Vector2 bPos = match.getBall().getPosition();
-        float bR = match.getBall().getRadius();
-        DrawCircleV({ bPos.x + 3.0f, bPos.y + 4.0f }, bR, Fade(BLACK, 0.35f));
-        DrawCircleV(bPos, bR, WHITE);
-        DrawCircleLinesV(bPos, bR, BLACK);
-
-        match.getLeftTeam().drawPucks();
-        match.getRightTeam().drawPucks();
-
-        for (const auto& post : pitch.getGoalPosts()) {
-            DrawCircleV(post, pitch.getPostRadius(), WHITE);
-            DrawCircleLinesV(post, pitch.getPostRadius(), BLACK);
-        }
+        ClearBackground(BLACK);
+        renderer.draw(match);
         EndTextureMode();
 
         BeginDrawing();
-        ClearBackground(BLACK);
 
         Rectangle srcRec = { 0.0f, 0.0f, (float)target.texture.width, -(float)target.texture.height };
         Rectangle dstRec = { offsetX, offsetY, virtualWidth * scale, virtualHeight * scale };

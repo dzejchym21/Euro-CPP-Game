@@ -13,8 +13,10 @@ struct MatchRules {
 };
 
 enum class MatchPhase {
+    Intro,
     RegularTime,
     ExtraTime,
+    GoalCelebration,
     Finished
 };
 

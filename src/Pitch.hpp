@@ -11,17 +11,17 @@ enum class GoalResult {
 
 class Pitch {
 private:
-    Rectangle bounds{ 140.0f, 110.0f, 1000.0f, 520.0f };
-    float goalTopY = 290.0f;
-    float goalBottomY = 450.0f;
+    Rectangle bounds{ 175.0f, 105.0f, 930.0f, 500.0f };
+    float goalTopY = 275.0f;
+    float goalBottomY = 435.0f;
     float goalDepth = 50.0f;
     float postRadius = 8.0f;
 
     std::array<Vector2, 4> goalPosts{{
-        {140.0f, 290.0f},
-        {140.0f, 450.0f},
-        {1140.0f, 290.0f},
-        {1140.0f, 450.0f}
+        {175.0f, 275.0f},
+        {175.0f, 435.0f},
+        {1105.0f, 275.0f},
+        {1105.0f, 435.0f}
     }};
 
 public:
