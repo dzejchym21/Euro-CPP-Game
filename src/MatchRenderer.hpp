@@ -3,6 +3,7 @@
 #include "Match.hpp"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 
 class MatchRenderer {
 private:

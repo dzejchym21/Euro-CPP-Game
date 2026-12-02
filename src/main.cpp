@@ -30,10 +30,17 @@ int main() {
     Texture2D goalTex = LoadTexture("assets/goal.png");
     SetTextureFilter(goalTex, TEXTURE_FILTER_BILINEAR);
 
-    Team leftTeam("Poland", "POL", Side::Left, Formation::F1_3_1, puckTex1, puckTex1);
-    Team rightTeam("Greece", "GRE", Side::Right, Formation::F1_2_2, puckTex2, puckTex2);
+    Team leftTeam("Poland", "POL", Side::Left, 100, Formation::F1_3_1, puckTex1, puckTex1);
+    Team rightTeam("Greece", "GRE", Side::Right, 72, Formation::F1_2_2, puckTex2, puckTex2);
 
-    MatchRules rules{ false, std::chrono::seconds(180), std::chrono::seconds(60) };
+    MatchRules rules{
+        .allowDraw = false,
+        .realMatchDuration = std::chrono::seconds(180),
+        .extraTimeDuration = std::chrono::seconds(60),
+        .leftControl = PlayerControl::AI,
+        .rightControl = PlayerControl::Human,
+        .aiDifficulty = AiDifficulty::Hard
+    };
     Match match(std::move(leftTeam), std::move(rightTeam), rules);
     MatchRenderer renderer(stadiumTex, pitchTex, goalTex, scoreBoard, euroFont, virtualWidth, virtualHeight);
 

@@ -3,13 +3,28 @@
 #include "Team.hpp"
 #include "Pitch.hpp"
 #include "AimController.hpp"
+#include "AiController.hpp"
 #include <chrono>
 #include <algorithm>
+
+enum class PlayerControl {
+    Human,
+    AI
+};
+
+enum class AiDifficulty {
+    Easy,
+    Medium,
+    Hard
+};
 
 struct MatchRules {
     bool allowDraw;
     std::chrono::seconds realMatchDuration{180};
     std::chrono::seconds extraTimeDuration{60};
+    PlayerControl leftControl = PlayerControl::Human;
+    PlayerControl rightControl = PlayerControl::AI;
+    AiDifficulty aiDifficulty = AiDifficulty::Medium;
 };
 
 enum class MatchPhase {
@@ -32,15 +47,43 @@ private:
     Pitch pitch;
     Ball ball;
     AimController aim;
+    AiController ai;
     MatchRules rules;
-    MatchPhase phase = MatchPhase::RegularTime;
+
+    MatchPhase phase = MatchPhase::Intro;
+    MatchPhase phaseBeforeGoal = MatchPhase::RegularTime;
+
     int scoreLeft = 0;
     int scoreRight = 0;
     Side currentTurn = Side::Left;
+    Side lastScorer = Side::Left;
+    int lastGoalMinute = 1;
+
     std::chrono::duration<float> elapsedTime{0.0f};
+    float stateTimer = 0.0f;
 
     bool isAnyObjectMoving() const {
         return ball.isMoving() || leftTeam.isAnyPuckMoving() || rightTeam.isAnyPuckMoving();
+    }
+
+    float getEffectiveSkill(const Team& team) const {
+        float diffBase = 0.65f;
+        if (rules.aiDifficulty == AiDifficulty::Easy) diffBase = 0.30f;
+        else if (rules.aiDifficulty == AiDifficulty::Hard) diffBase = 0.96f;
+
+        float ratingNorm = std::clamp(static_cast<float>(team.getRating()) / 100.0f, 0.0f, 1.0f);
+        return std::clamp(ratingNorm * 0.35f + diffBase * 0.65f, 0.15f, 1.0f);
+    }
+
+    void resetPositions() {
+        auto bounds = pitch.getBounds();
+        float centerX = bounds.x + bounds.width / 2.0f;
+        float centerY = bounds.y + bounds.height / 2.0f;
+
+        ball.reset({centerX, centerY});
+        leftTeam.setupFormation(bounds);
+        rightTeam.setupFormation(bounds);
+        ai.resetTurn();
     }
 
     void updatePhysics(float dt) {
@@ -79,23 +122,21 @@ private:
     }
 
     void checkGoals() {
-        auto bounds = pitch.getBounds();
-        float centerX = bounds.x + bounds.width / 2.0f;
-        float centerY = bounds.y + bounds.height / 2.0f;
-
         GoalResult goal = pitch.checkGoal(ball);
         if (goal == GoalResult::LeftTeamScored) {
             scoreLeft++;
-            ball.reset({centerX, centerY});
-            leftTeam.setupFormation(bounds);
-            rightTeam.setupFormation(bounds);
-            currentTurn = Side::Right;
+            lastScorer = Side::Left;
+            lastGoalMinute = (getDisplayMatchSeconds() / 60) + 1;
+            phaseBeforeGoal = phase;
+            stateTimer = 0.0f;
+            phase = MatchPhase::GoalCelebration;
         } else if (goal == GoalResult::RightTeamScored) {
             scoreRight++;
-            ball.reset({centerX, centerY});
-            leftTeam.setupFormation(bounds);
-            rightTeam.setupFormation(bounds);
-            currentTurn = Side::Left;
+            lastScorer = Side::Right;
+            lastGoalMinute = (getDisplayMatchSeconds() / 60) + 1;
+            phaseBeforeGoal = phase;
+            stateTimer = 0.0f;
+            phase = MatchPhase::GoalCelebration;
         }
     }
 
@@ -107,11 +148,7 @@ private:
                 } else {
                     phase = MatchPhase::ExtraTime;
                     elapsedTime = std::chrono::duration<float>{0.0f};
-
-                    auto bounds = pitch.getBounds();
-                    ball.reset({ bounds.x + bounds.width / 2.0f, bounds.y + bounds.height / 2.0f });
-                    leftTeam.setupFormation(bounds);
-                    rightTeam.setupFormation(bounds);
+                    resetPositions();
                 }
             }
         } else if (phase == MatchPhase::ExtraTime) {
@@ -122,24 +159,54 @@ private:
     }
 
 public:
-    Match(Team left, Team right, MatchRules rules): leftTeam(std::move(left)), rightTeam(std::move(right)), rules(rules) {
-        auto bounds = pitch.getBounds();
-        float centerX = bounds.x + bounds.width / 2.0f;
-        float centerY = bounds.y + bounds.height / 2.0f;
-
-        ball.setPosition({centerX, centerY});
-        leftTeam.setupFormation(bounds);
-        rightTeam.setupFormation(bounds);
+    Match(Team left, Team right, MatchRules rules)
+        : leftTeam(std::move(left)), rightTeam(std::move(right)), rules(rules) {
+        resetPositions();
     }
 
     void update(float dt, Vector2 virtualMouse) {
         if (phase == MatchPhase::Finished) return;
 
+        if (phase == MatchPhase::Intro) {
+            stateTimer += dt;
+            if (stateTimer >= 1.5f) {
+                stateTimer = 0.0f;
+                phase = MatchPhase::RegularTime;
+            }
+            return;
+        }
+
+        if (phase == MatchPhase::GoalCelebration) {
+            stateTimer += dt;
+            updatePhysics(dt);
+
+            if (stateTimer >= 2.5f) {
+                stateTimer = 0.0f;
+                resetPositions();
+                currentTurn = (lastScorer == Side::Left) ? Side::Right : Side::Left;
+                phase = phaseBeforeGoal;
+            }
+            return;
+        }
+
         elapsedTime += std::chrono::duration<float>(dt);
+
         bool anyMoving = isAnyObjectMoving();
-        Team& activeTeam = (currentTurn == Side::Left) ? leftTeam : rightTeam;
-        if (aim.update(activeTeam.getPucks(), currentTurn, !anyMoving, virtualMouse)) {
-            currentTurn = (currentTurn == Side::Left) ? Side::Right : Side::Left;
+        PlayerControl activeControl = (currentTurn == Side::Left) ? rules.leftControl : rules.rightControl;
+
+        if (activeControl == PlayerControl::Human) {
+            Team& activeTeam = (currentTurn == Side::Left) ? leftTeam : rightTeam;
+            if (aim.update(activeTeam.getPucks(), currentTurn, !anyMoving, virtualMouse)) {
+                currentTurn = (currentTurn == Side::Left) ? Side::Right : Side::Left;
+            }
+        } else {
+            Team& aiTeam = (currentTurn == Side::Left) ? leftTeam : rightTeam;
+            const Team& oppTeam = (currentTurn == Side::Left) ? rightTeam : leftTeam;
+            float skill = getEffectiveSkill(aiTeam);
+
+            if (ai.update(dt, aiTeam, oppTeam, ball, pitch, currentTurn, !anyMoving, skill)) {
+                currentTurn = (currentTurn == Side::Left) ? Side::Right : Side::Left;
+            }
         }
 
         updatePhysics(dt);
@@ -156,6 +223,8 @@ public:
     int getScoreLeft() const { return scoreLeft; }
     int getScoreRight() const { return scoreRight; }
     Side getCurrentTurn() const { return currentTurn; }
+    Side getLastScorer() const { return lastScorer; }
+    int getLastGoalMinute() const { return lastGoalMinute; }
     MatchPhase getPhase() const { return phase; }
     bool isFinished() const { return phase == MatchPhase::Finished; }
 
@@ -164,14 +233,19 @@ public:
     }
 
     int getDisplayMatchSeconds() const {
-        if (phase == MatchPhase::RegularTime) {
-            float progress = std::min(1.0f, elapsedTime / rules.realMatchDuration);
+        MatchPhase activePhase = (phase == MatchPhase::GoalCelebration) ? phaseBeforeGoal : phase;
+
+        if (activePhase == MatchPhase::Intro) {
+            return 0;
+        }
+        if (activePhase == MatchPhase::RegularTime) {
+            float progress = std::min(1.0f, elapsedTime.count() / static_cast<float>(rules.realMatchDuration.count()));
             return static_cast<int>(progress * 90.0f * 60.0f);
         }
-        if (phase == MatchPhase::ExtraTime) {
-            float progress = std::min(1.0f, elapsedTime / rules.extraTimeDuration);
+        if (activePhase == MatchPhase::ExtraTime) {
+            float progress = std::min(1.0f, elapsedTime.count() / static_cast<float>(rules.extraTimeDuration.count()));
             return (90 * 60) + static_cast<int>(progress * 30.0f * 60.0f);
         }
-        return 90 * 60;
+        return (phaseBeforeGoal == MatchPhase::ExtraTime) ? (120 * 60) : (90 * 60);
     }
 };

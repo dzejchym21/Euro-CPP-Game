@@ -15,6 +15,7 @@ private:
     std::string name;
     std::string shortName;
     Side side;
+    std::size_t rating;
     Formation formation;
     Texture2D puckTexture;
     Texture2D flagTexture;
@@ -23,11 +24,12 @@ public:
     Team(std::string name,
         std::string shortName,
         Side side,
+        std::size_t rating,
         Formation formation,
         Texture2D puckTexture,
         Texture2D flagTexture)
             : name(name), shortName(shortName),
-            side(side), formation(formation),
+            side(side), rating(rating), formation(formation),
             puckTexture(puckTexture), flagTexture(flagTexture),
             pucks{{
                 Puck({0.0f, 0.0f}, side, 1),
@@ -94,6 +96,7 @@ public:
         }
     }
 
+    std::size_t getRating() const { return rating;}
     std::span<Puck> getPucks() { return pucks; }
     std::span<const Puck> getPucks() const { return pucks; }
     Side getSide() const { return side; }
