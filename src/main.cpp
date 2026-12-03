@@ -8,7 +8,7 @@ int main() {
     const int virtualHeight = 720;
 
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    InitWindow(virtualWidth, virtualHeight, "Soccer Stars 5v5");
+    InitWindow(virtualWidth, virtualHeight, "Euro Ball");
     SetTargetFPS(60);
 
     RenderTexture2D target = LoadRenderTexture(virtualWidth, virtualHeight);
@@ -22,27 +22,45 @@ int main() {
     SetTextureFilter(puckTex1, TEXTURE_FILTER_BILINEAR);
     Texture2D puckTex2 = LoadTexture("assets/pucks/gre.png");
     SetTextureFilter(puckTex2, TEXTURE_FILTER_BILINEAR);
+    Texture2D flagTex1 = LoadTexture("assets/flags/poland.png");
+    SetTextureFilter(flagTex1, TEXTURE_FILTER_BILINEAR);
+    Texture2D flagTex2 = LoadTexture("assets/flags/greece.png");
+    SetTextureFilter(flagTex2, TEXTURE_FILTER_BILINEAR);
+    Texture2D ballTex = LoadTexture("assets/pucks/ball.png");
+    SetTextureFilter(ballTex, TEXTURE_FILTER_BILINEAR);
 
     Texture2D scoreBoard = LoadTexture("assets/scoreboard/matchScore.png");
     SetTextureFilter(scoreBoard, TEXTURE_FILTER_BILINEAR);
+    Texture2D goalBanner1 = LoadTexture("assets/scoreboard/scoreboard1.png");
+    SetTextureFilter(goalBanner1, TEXTURE_FILTER_BILINEAR);
+    Texture2D goalBanner2 = LoadTexture("assets/scoreboard/scoreboard2.png");
+    SetTextureFilter(goalBanner2, TEXTURE_FILTER_BILINEAR);
+
+
     Texture2D stadiumTex = LoadTexture("assets/stadium.png");
     SetTextureFilter(stadiumTex, TEXTURE_FILTER_BILINEAR);
     Texture2D goalTex = LoadTexture("assets/goal.png");
     SetTextureFilter(goalTex, TEXTURE_FILTER_BILINEAR);
 
-    Team leftTeam("Poland", "POL", Side::Left, 100, Formation::F1_3_1, puckTex1, puckTex1);
-    Team rightTeam("Greece", "GRE", Side::Right, 72, Formation::F1_2_2, puckTex2, puckTex2);
+    Team leftTeam("Poland", "POL", Side::Left, 80, Formation::F1_3_1, puckTex1, flagTex1);
+    Team rightTeam("Greece", "GRE", Side::Right, 38, Formation::TEST, puckTex2, flagTex2);
+
+    ScoreboardTextures textures = {
+        .matchHud = scoreBoard,
+        .goalBanner1 = goalBanner1,
+        .goalBanner2 = goalBanner2,
+    };
 
     MatchRules rules{
         .allowDraw = false,
         .realMatchDuration = std::chrono::seconds(180),
         .extraTimeDuration = std::chrono::seconds(60),
-        .leftControl = PlayerControl::AI,
-        .rightControl = PlayerControl::Human,
+        .leftControl = PlayerControl::Human,
+        .rightControl = PlayerControl::AI,
         .aiDifficulty = AiDifficulty::Hard
     };
     Match match(std::move(leftTeam), std::move(rightTeam), rules);
-    MatchRenderer renderer(stadiumTex, pitchTex, goalTex, scoreBoard, euroFont, virtualWidth, virtualHeight);
+    MatchRenderer renderer(stadiumTex, pitchTex, ballTex, goalTex, textures, euroFont, virtualWidth, virtualHeight);
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();

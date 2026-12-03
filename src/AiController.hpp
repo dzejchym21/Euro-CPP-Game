@@ -120,8 +120,10 @@ private:
 
         std::vector<Vector2> directTargets = {
             { oppGoalX, oppMidY },
-            { oppGoalX, oppTopY + 22.0f },
-            { oppGoalX, oppBotY - 22.0f }
+            { oppGoalX, oppMidY + 22.0f },
+            { oppGoalX, oppMidY - 22.0f },
+            { oppGoalX, oppTopY + 30.0f },
+            { oppGoalX, oppBotY - 30.0f }
         };
 
         std::vector<Vector2> bankTargets;
@@ -184,9 +186,9 @@ private:
     }
 
     Vector2 applySkillError(Vector2 velocity, float skill) {
-        float errorChance = (skill >= 0.85f) ? 0.10f
+        float errorChance = (skill >= 0.85f) ? 0.1f
                       : (skill >= 0.50f) ? 0.50f
-                      : 1.00f;
+                      : 0.90f;
 
         std::bernoulli_distribution shouldMiss(errorChance);
         if (!shouldMiss(rng)) {

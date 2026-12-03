@@ -7,7 +7,10 @@
 
 enum class Formation {
     F1_2_2,
-    F1_3_1
+    F1_3_1,
+    F1_1_1_2,
+    F1_2_1_1,
+    TEST
 };
 
 class Team {
@@ -61,6 +64,30 @@ public:
                 {bounds.x + 200.0f, centerY + 160.0f},
                 {bounds.x + 370.0f, centerY }
             }};
+        } else if (formation == Formation::F1_1_1_2) {
+            positions = {{
+                {bounds.x + 45.0f, centerY },
+                {bounds.x + 120.0f, centerY },
+                {bounds.x + 220.0f, centerY },
+                {bounds.x + 370.0f, centerY + 120.0f},
+                {bounds.x + 370.0f, centerY - 120.0f}
+            }};
+        } else if (formation == Formation::F1_2_1_1) {
+            positions = {{
+                {bounds.x + 45.0f, centerY },
+                {bounds.x + 120.0f, centerY - 120.0f },
+                {bounds.x + 120.0f, centerY + 120.0f },
+                {bounds.x + 220.0f, centerY},
+                {bounds.x + 370.0f, centerY}
+            }};
+        } else if (formation == Formation::TEST) {
+            positions = {{
+                    {bounds.x + 45.0f, centerY + 100.0f},
+                    {bounds.x + 120.0f, centerY - 120.0f },
+                    {bounds.x + 120.0f, centerY + 120.0f },
+                    {bounds.x + 220.0f, centerY + 120.0f},
+                    {bounds.x + 370.0f, centerY - 120.0f}
+            }};
         }
 
         for (std::size_t i = 0; i < pucks.size(); i++) {
@@ -100,6 +127,7 @@ public:
     std::span<Puck> getPucks() { return pucks; }
     std::span<const Puck> getPucks() const { return pucks; }
     Side getSide() const { return side; }
+    const std::string& getName() const { return name; }
     const std::string& getShortName() const { return shortName; }
     Texture2D getFlagTexture() const { return flagTexture; }
 };
