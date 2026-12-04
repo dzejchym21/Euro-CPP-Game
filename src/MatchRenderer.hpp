@@ -30,6 +30,7 @@ private:
     int virtualHeight;
     float introSlideProgress = 0.0f;
     float goalAnimTimer = 0.0f;
+    float endAnimTimer = 0.0f;
 
     static float easeOutCubic(float t) {
         return 1.0f - std::pow(1.0f - std::clamp(t, 0.0f, 1.0f), 3.0f);
@@ -40,6 +41,16 @@ private:
             c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         }
         return s;
+    }
+
+    static std::string buildGoalString(const Match& match, Side side) {
+        std::string result;
+        for (const auto& goal : match.getGoalEvents()) {
+            if (goal.scorer == side) {
+                result += std::to_string(goal.minute) + "' ";
+            }
+        }
+        return result;
     }
 
     void drawScoreboard(const Match& match) const {
@@ -120,7 +131,7 @@ private:
             DrawTexturePro(goalBannerTex2, bSrc, bDst, { 0.0f, 0.0f }, 0.0f, Fade(WHITE, blackAlpha));
 
             const char* goalText = TextFormat("%d'  GOAL!", match.getLastGoalMinute());
-            float fontSizeBlack = 28.0f;
+            float fontSizeBlack = 26.0f;
             Vector2 textSize = MeasureTextEx(font, goalText, fontSizeBlack, 2.0f);
             DrawTextEx(font, goalText,
                        { centerX - textSize.x * 0.5f, blackY + (blackH - textSize.y) * 0.5f + 2.0f },
@@ -133,13 +144,15 @@ private:
             DrawTexturePro(goalBannerTex1, pSrc, pDst, { 0.0f, 0.0f }, 0.0f, Fade(WHITE, purpleAlpha));
 
             Texture2D flag = scoringTeam.getFlagTexture();
-            float flagSize = 70.0f;
+            const float flagScale = 0.035f;
+            float flagW = flag.width * flagScale;
+            float flagH = flag.height * flagScale;
             float flagX = purpleX + 80.0f;
-            float flagY = purpleY + 14.0f + (purpleH - 14.0f - flagSize) * 0.5f;
+            float flagY = purpleY + 14.0f + (purpleH - 14.0f - flagH) * 0.5f;
 
             if (flag.id > 0) {
                 Rectangle fSrc = { 0.0f, 0.0f, static_cast<float>(flag.width), static_cast<float>(flag.height) };
-                Rectangle fDst = { flagX, flagY, flagSize, flagSize };
+                Rectangle fDst = { flagX, flagY, flagW, flagH };
                 DrawTexturePro(flag, fSrc, fDst, { 0.0f, 0.0f }, 0.0f, Fade(WHITE, purpleAlpha));
             }
 
@@ -147,9 +160,158 @@ private:
             float fontSizePurple = 34.0f;
             Vector2 nameSize = MeasureTextEx(font, teamNameUpper.c_str(), fontSizePurple, 2.0f);
             float nameX = centerX - nameSize.x * 0.5f;
-            float nameY = purpleY + 14.0f + (purpleH - 14.0f - nameSize.y) * 0.5f;
+            float nameY = purpleY + 20.0f + (purpleH - 14.0f - nameSize.y) * 0.5f;
 
             DrawTextEx(font, teamNameUpper.c_str(), { nameX, nameY }, fontSizePurple, 2.0f, Fade(WHITE, purpleAlpha));
+        }
+    }
+
+    void drawEndOverlay(const Match& match) const {
+        if (match.getPhase() != MatchPhase::Finished) return;
+
+        float openTime = std::min(endAnimTimer, 0.9f);
+        float textFadeTime = std::max(0.0f, endAnimTimer - 0.85f);
+
+        const float boardScale = 0.2f;
+        const float flagScale = 0.04f;
+
+        float topW = goalBannerTex1.width * boardScale;
+        float topH = goalBannerTex1.height * boardScale;
+        float botW = goalBannerTex2.width * boardScale;
+        float botH = goalBannerTex2.height * boardScale;
+
+        float boardX = (virtualWidth - topW) * 0.5f;
+        float boardY = 420.0f;
+
+        float p3 = std::clamp((openTime - 0.6f) / 0.3f, 0.0f, 1.0f);
+        float p3Smooth = easeOutCubic(p3);
+        float startBotY = boardY + 10.0f;
+        float targetBotY = boardY + topH - 31.0f;
+        float currentBotY = startBotY + (targetBotY - startBotY) * p3Smooth;
+        float botX = boardX + (topW - botW) * 0.5f + 12.5f;
+
+        if (openTime > 0.6f) {
+            Rectangle botSrc = { 0.0f, 0.0f, static_cast<float>(goalBannerTex2.width), static_cast<float>(goalBannerTex2.height) };
+            Rectangle botDst = { botX, currentBotY, botW, botH };
+            DrawTexturePro(goalBannerTex2, botSrc, botDst, { 0.0f, 0.0f }, 0.0f, WHITE);
+        }
+
+        float p1 = std::clamp(openTime / 0.4f, 0.0f, 1.0f);
+        float p1Smooth = easeOutCubic(p1);
+
+        float currentSrcW = goalBannerTex1.width * p1Smooth;
+        float cropSrcX = (goalBannerTex1.width - currentSrcW) * 0.5f;
+        float currentDstW = topW * p1Smooth;
+        float dstOffsetX = (topW - currentDstW) * 0.5f;
+
+        Rectangle topSrc = { cropSrcX, 0.0f, currentSrcW, static_cast<float>(goalBannerTex1.height) };
+        Rectangle topDst = { boardX + dstOffsetX, boardY, currentDstW, topH };
+        DrawTexturePro(goalBannerTex1, topSrc, topDst, { 0.0f, 0.0f }, 0.0f, WHITE);
+
+        if (endAnimTimer >= 0.85f) {
+            float textAlpha = std::clamp(textFadeTime / 0.3f, 0.0f, 1.0f);
+
+            Color goldColor   = Fade(GOLD, textAlpha);
+            Color whiteColor  = Fade(WHITE, textAlpha);
+            Color shadowColor = Fade(BLACK, textAlpha * 0.7f);
+
+            float boardCenterX = boardX + topW * 0.5f;
+            float letterSpacing = 2.0f;
+
+            const char* statusText = (match.getDisplayMatchSeconds() > 90 * 60) ? "EXTRA TIME" : "FULL TIME";
+            float statusFontSize = 22.0f;
+            float statusWidth = MeasureTextEx(font, statusText, statusFontSize, letterSpacing).x;
+            float statusX = boardCenterX - statusWidth * 0.5f;
+            float statusY = boardY + 25.0f;
+
+            DrawTextEx(font, statusText, { statusX + 2.0f, statusY + 2.0f }, statusFontSize, letterSpacing, shadowColor);
+            DrawTextEx(font, statusText, { statusX, statusY }, statusFontSize, letterSpacing, goldColor);
+
+            float goalsFontSize = 28.0f;
+            float goalsY = currentBotY + botH * 0.5f - 12.0f;
+
+            std::string leftGoals = buildGoalString(match, Side::Left);
+            if (!leftGoals.empty()) {
+                float leftGoalsX = botX + 50.0f;
+                DrawTextEx(font, leftGoals.c_str(), { leftGoalsX + 2.0f, goalsY + 2.0f }, goalsFontSize, letterSpacing, shadowColor);
+                DrawTextEx(font, leftGoals.c_str(), { leftGoalsX, goalsY }, goalsFontSize, letterSpacing, whiteColor);
+            }
+
+            std::string rightGoals = buildGoalString(match, Side::Right);
+            if (!rightGoals.empty()) {
+                float rightGoalsWidth = MeasureTextEx(font, rightGoals.c_str(), goalsFontSize, letterSpacing).x;
+                float rightGoalsX = botX + botW - 50.0f - rightGoalsWidth;
+                DrawTextEx(font, rightGoals.c_str(), { rightGoalsX + 2.0f, goalsY + 2.0f }, goalsFontSize, letterSpacing, shadowColor);
+                DrawTextEx(font, rightGoals.c_str(), { rightGoalsX, goalsY }, goalsFontSize, letterSpacing, whiteColor);
+            }
+
+            const char* scoreText = TextFormat("%d : %d", match.getScoreLeft(), match.getScoreRight());
+            float scoreFontSize = 38.0f;
+            float scoreWidth = MeasureTextEx(font, scoreText, scoreFontSize, letterSpacing).x;
+            float scoreX = boardCenterX - scoreWidth * 0.5f;
+            float scoreY = boardY + 56.0f;
+
+            DrawTextEx(font, scoreText, { scoreX + 2.0f, scoreY + 2.0f }, scoreFontSize, letterSpacing, shadowColor);
+            DrawTextEx(font, scoreText, { scoreX, scoreY }, scoreFontSize, letterSpacing, whiteColor);
+
+            std::string leftName = toUpper(match.getLeftTeam().getName());
+            std::string rightName = toUpper(match.getRightTeam().getName());
+            float teamFontSize = 30.0f;
+            float leftNameWidth = MeasureTextEx(font, leftName.c_str(), teamFontSize, letterSpacing).x;
+
+            float teamY = boardY + 60.0f;
+            float scoreGap = 40.0f;
+
+            float leftX = scoreX - scoreGap - leftNameWidth;
+            DrawTextEx(font, leftName.c_str(), { leftX + 2.0f, teamY + 2.0f }, teamFontSize, letterSpacing, shadowColor);
+            DrawTextEx(font, leftName.c_str(), { leftX, teamY }, teamFontSize, letterSpacing, whiteColor);
+
+            float rightX = scoreX + scoreWidth + scoreGap;
+            DrawTextEx(font, rightName.c_str(), { rightX + 2.0f, teamY + 2.0f }, teamFontSize, letterSpacing, shadowColor);
+            DrawTextEx(font, rightName.c_str(), { rightX, teamY }, teamFontSize, letterSpacing, whiteColor);
+        }
+
+        if (endAnimTimer > 0.4f) {
+            float featherTime = endAnimTimer - 0.4f;
+            float p2 = std::clamp(featherTime / 0.2f, 0.0f, 1.0f);
+            float popScale = easeOutCubic(p2);
+
+            float swingAngle = 25.0f * std::exp(-4.5f * featherTime) * std::sin(16.0f * featherTime);
+            float windAngle = 1.5f * std::sin(static_cast<float>(GetTime()) * 2.5f);
+
+            Texture2D leftFlag = match.getLeftTeam().getFlagTexture();
+            if (leftFlag.id > 0) {
+                float fW = leftFlag.width * flagScale;
+                float fH = leftFlag.height * flagScale;
+                Rectangle srcL = { 0.0f, 0.0f, static_cast<float>(leftFlag.width), static_cast<float>(leftFlag.height) };
+                Rectangle dstL = { boardX + 170.0f, boardY + topH - 15.0f, fW * popScale, fH * popScale };
+                Vector2 originL = { (fW - 10.0f) * popScale, (fH - 10.0f) * popScale };
+                DrawTexturePro(leftFlag, srcL, dstL, originL, -swingAngle + windAngle, WHITE);
+            }
+
+            Texture2D rightFlag = match.getRightTeam().getFlagTexture();
+            if (rightFlag.id > 0) {
+                float fW = rightFlag.width * flagScale;
+                float fH = rightFlag.height * flagScale;
+                Rectangle srcP = { 0.0f, 0.0f, -static_cast<float>(rightFlag.width), static_cast<float>(rightFlag.height) };
+                Rectangle dstP = { boardX + topW - 150.0f, boardY + topH - 15.0f, fW * popScale, fH * popScale };
+                Vector2 originP = { 10.0f * popScale, (fH - 10.0f) * popScale };
+                DrawTexturePro(rightFlag, srcP, dstP, originP, swingAngle + windAngle, WHITE);
+            }
+        }
+
+        if (endAnimTimer < 0.3f) {
+            float flashProgress = endAnimTimer / 0.3f;
+            float flashRadius = 20.0f + flashProgress * 180.0f;
+            unsigned char flashAlpha = static_cast<unsigned char>(220.0f * (1.0f - flashProgress));
+
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawCircleGradient(static_cast<int>(boardX + topW * 0.5f),
+                               static_cast<int>(boardY + topH * 0.5f),
+                               flashRadius,
+                               Color{ 255, 230, 150, flashAlpha },
+                               Color{ 255, 200, 50, 0 });
+            EndBlendMode();
         }
     }
 
@@ -172,9 +334,15 @@ public:
         if (match.getPhase() == MatchPhase::GoalCelebration) {
             introSlideProgress = std::max(0.0f, introSlideProgress - dt * 3.5f);
             goalAnimTimer += dt;
+            endAnimTimer = 0.0f;
+        } else if (match.getPhase() == MatchPhase::Finished) {
+            introSlideProgress = std::max(0.0f, introSlideProgress - dt * 3.5f);
+            goalAnimTimer = 0.0f;
+            endAnimTimer += dt;
         } else {
             introSlideProgress = std::min(1.0f, introSlideProgress + dt * 1.6f);
             goalAnimTimer = 0.0f;
+            endAnimTimer = 0.0f;
         }
     }
 
@@ -220,5 +388,6 @@ public:
 
         drawScoreboard(match);
         drawGoalBanner(match);
+        drawEndOverlay(match);
     }
 };

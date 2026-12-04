@@ -6,6 +6,7 @@
 #include "AiController.hpp"
 #include <chrono>
 #include <algorithm>
+#include <vector>
 
 enum class PlayerControl {
     Human,
@@ -16,6 +17,12 @@ enum class AiDifficulty {
     Easy,
     Medium,
     Hard
+};
+
+struct GoalEvent {
+    Side scorer;
+    int minute;
+    bool isExtraTime;
 };
 
 struct MatchRules {
@@ -49,6 +56,7 @@ private:
     AimController aim;
     AiController ai;
     MatchRules rules;
+    std::vector<GoalEvent> goals;
 
     MatchPhase phase = MatchPhase::Intro;
     MatchPhase phaseBeforeGoal = MatchPhase::RegularTime;
@@ -127,6 +135,11 @@ private:
             scoreLeft++;
             lastScorer = Side::Left;
             lastGoalMinute = (getDisplayMatchSeconds() / 60) + 1;
+            goals.push_back(GoalEvent{
+                .scorer = Side::Left,
+                .minute = (getDisplayMatchSeconds() / 60) + 1,
+                .isExtraTime = (phase == MatchPhase::ExtraTime),
+            });
             phaseBeforeGoal = phase;
             stateTimer = 0.0f;
             phase = MatchPhase::GoalCelebration;
@@ -134,6 +147,11 @@ private:
             scoreRight++;
             lastScorer = Side::Right;
             lastGoalMinute = (getDisplayMatchSeconds() / 60) + 1;
+            goals.push_back(GoalEvent{
+                .scorer = Side::Right,
+                .minute = (getDisplayMatchSeconds() / 60) + 1,
+                .isExtraTime = (phase == MatchPhase::ExtraTime),
+            });
             phaseBeforeGoal = phase;
             stateTimer = 0.0f;
             phase = MatchPhase::GoalCelebration;
@@ -219,6 +237,7 @@ public:
     const Pitch& getPitch() const { return pitch; }
     const Ball& getBall() const { return ball; }
     const AimController& getAim() const { return aim; }
+    std::span<const GoalEvent> getGoalEvents() const { return goals;}
 
     int getScoreLeft() const { return scoreLeft; }
     int getScoreRight() const { return scoreRight; }

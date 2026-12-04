@@ -8,6 +8,7 @@ int main() {
     const int virtualHeight = 720;
 
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+    SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(virtualWidth, virtualHeight, "Euro Ball");
     SetTargetFPS(60);
 
@@ -20,14 +21,19 @@ int main() {
 
     Texture2D puckTex1 = LoadTexture("assets/pucks/pol.png");
     SetTextureFilter(puckTex1, TEXTURE_FILTER_BILINEAR);
-    Texture2D puckTex2 = LoadTexture("assets/pucks/gre.png");
-    SetTextureFilter(puckTex2, TEXTURE_FILTER_BILINEAR);
+    Texture2D puckTex2 = LoadTexture("assets/pucks/cze.png");
+    GenTextureMipmaps(&puckTex2);
+    SetTextureFilter(puckTex2, TEXTURE_FILTER_TRILINEAR);
+    // SetTextureFilter(puckTex2, TEXTURE_FILTER_BILINEAR);
     Texture2D flagTex1 = LoadTexture("assets/flags/poland.png");
     SetTextureFilter(flagTex1, TEXTURE_FILTER_BILINEAR);
-    Texture2D flagTex2 = LoadTexture("assets/flags/greece.png");
-    SetTextureFilter(flagTex2, TEXTURE_FILTER_BILINEAR);
+    Texture2D flagTex2 = LoadTexture("assets/flags/cechia.png");
+    GenTextureMipmaps(&flagTex2);
+    SetTextureFilter(flagTex2, TEXTURE_FILTER_TRILINEAR);
+    // SetTextureFilter(flagTex2, TEXTURE_FILTER_BILINEAR);
     Texture2D ballTex = LoadTexture("assets/pucks/ball.png");
-    SetTextureFilter(ballTex, TEXTURE_FILTER_BILINEAR);
+    GenTextureMipmaps(&ballTex);
+    SetTextureFilter(ballTex, TEXTURE_FILTER_TRILINEAR);
 
     Texture2D scoreBoard = LoadTexture("assets/scoreboard/matchScore.png");
     SetTextureFilter(scoreBoard, TEXTURE_FILTER_BILINEAR);
@@ -42,8 +48,8 @@ int main() {
     Texture2D goalTex = LoadTexture("assets/goal.png");
     SetTextureFilter(goalTex, TEXTURE_FILTER_BILINEAR);
 
-    Team leftTeam("Poland", "POL", Side::Left, 80, Formation::F1_3_1, puckTex1, flagTex1);
-    Team rightTeam("Greece", "GRE", Side::Right, 38, Formation::TEST, puckTex2, flagTex2);
+    Team leftTeam("Poland", "POL", Side::Left, 72, Formation::F1_2_1_1, puckTex1, flagTex1);
+    Team rightTeam("Czech Republic", "CZE", Side::Right, 76, Formation::F1_2_2, puckTex2, flagTex2);
 
     ScoreboardTextures textures = {
         .matchHud = scoreBoard,
@@ -52,7 +58,7 @@ int main() {
     };
 
     MatchRules rules{
-        .allowDraw = false,
+        .allowDraw = true,
         .realMatchDuration = std::chrono::seconds(180),
         .extraTimeDuration = std::chrono::seconds(60),
         .leftControl = PlayerControl::Human,
