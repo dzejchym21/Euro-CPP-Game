@@ -1,0 +1,120 @@
+#pragma once
+#include "raylib.h"
+#include "Team.hpp"
+#include "MatchRenderer.hpp"
+#include <nlohmann/json.hpp>
+#include <fstream>
+#include <vector>
+#include <unordered_map>
+#include <string>
+
+struct TeamPreset {
+    std::string code;
+    std::string name;
+    int stars = 3;
+    std::size_t rating = 75;
+    Formation defaultFormation = Formation::F1_3_1;
+    Texture2D puckTex{};
+    Texture2D flagLeftTex{};
+    Texture2D flagRightTex{};
+};
+
+class GameAssets {
+private:
+    std::unordered_map<std::string, TeamPreset> teams;
+    std::vector<std::string> teamCodes;
+
+    Texture2D stadiumTex{};
+    Texture2D pitchTex{};
+    Texture2D ballTex{};
+    Texture2D goalTex{};
+    ScoreboardTextures scoreboards{};
+    Font mainFont{};
+
+    static Texture2D loadTextureFiltered(const std::string& path) {
+        if (!FileExists(path.c_str())) return Texture2D{};
+        Texture2D tex = LoadTexture(path.c_str());
+        if (tex.id > 0) {
+            SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+        }
+        return tex;
+    }
+
+public:
+    void loadAll(const std::string& teamsJsonPath) {
+        mainFont = LoadFontEx("assets/fonts/Qatar2022-Bold.otf", 64, nullptr, 0);
+        SetTextureFilter(mainFont.texture, TEXTURE_FILTER_BILINEAR);
+
+        stadiumTex  = loadTextureFiltered("assets/stadium.png");
+        pitchTex    = loadTextureFiltered("assets/pitch.png");
+        ballTex     = loadTextureFiltered("assets/pucks/ball.png");
+        goalTex     = loadTextureFiltered("assets/goal.png");
+        // menuBgTex   = loadTextureFiltered("assets/menu_bg.png");
+        // euroLogoTex = loadTextureFiltered("assets/euro2012_logo.png");
+
+        scoreboards = ScoreboardTextures{
+            .matchHud    = loadTextureFiltered("assets/scoreboard/matchScore.png"),
+            .goalBanner1 = loadTextureFiltered("assets/scoreboard/scoreboard1.png"),
+            .goalBanner2 = loadTextureFiltered("assets/scoreboard/scoreboard2.png"),
+            .endOverlay  = loadTextureFiltered("assets/scoreboard/endMatch.png")
+        };
+
+        std::ifstream file(teamsJsonPath);
+        if (!file.is_open()) {
+            throw std::runtime_error("Could not open file");
+        }
+
+        nlohmann::json data = nlohmann::json::parse(file);
+        for (const auto& item : data) {
+            TeamPreset preset;
+            preset.code = item.at("code").get<std::string>();
+            preset.name = item.at("name").get<std::string>();
+            preset.rating = item.at("rating").get<std::size_t>();
+
+            preset.puckTex = loadTextureFiltered(item.at("puck").get<std::string>());
+            preset.flagLeftTex = loadTextureFiltered(item.at("flag").get<std::string>());
+            preset.flagRightTex = loadTextureFiltered(item.at("flagRight").get<std::string>());
+
+            teamCodes.push_back(preset.code);
+            teams.emplace(preset.code, std::move(preset));
+        }
+    }
+
+    Team createTeam(const std::string& code, Side side, Formation formation) const {
+        const auto& p = teams.at(code);
+        return Team(p.name, p.code, side, p.rating, formation, p.puckTex, p.flagLeftTex, p.flagRightTex);
+    }
+
+    const TeamPreset& getPreset(const std::string& code) const { return teams.at(code); }
+    const std::vector<std::string>& getTeamCodes() const { return teamCodes; }
+
+    Font getFont() const { return mainFont; }
+    // Texture2D getMenuBg() const { return menuBgTex; }
+    // Texture2D getEuroLogo() const { return euroLogoTex; }
+
+    MatchRenderer createMatchRenderer(int vWidth = 1280, int vHeight = 720) const {
+        return MatchRenderer(stadiumTex, pitchTex, ballTex, goalTex, scoreboards, mainFont, vWidth, vHeight);
+    }
+
+    void unloadAll() {
+        for (auto& [code, p] : teams) {
+            if (p.puckTex.id > 0) UnloadTexture(p.puckTex);
+            if (p.flagRightTex.id > 0 && p.flagRightTex.id != p.flagLeftTex.id) {
+                UnloadTexture(p.flagRightTex);
+            }
+            if (p.flagLeftTex.id > 0) UnloadTexture(p.flagLeftTex);
+        }
+        teams.clear();
+        teamCodes.clear();
+
+        if (stadiumTex.id > 0) UnloadTexture(stadiumTex);
+        if (pitchTex.id > 0) UnloadTexture(pitchTex);
+        if (ballTex.id > 0) UnloadTexture(ballTex);
+        if (goalTex.id > 0) UnloadTexture(goalTex);
+        if (scoreboards.matchHud.id > 0) UnloadTexture(scoreboards.matchHud);
+        if (scoreboards.goalBanner1.id > 0) UnloadTexture(scoreboards.goalBanner1);
+        if (scoreboards.goalBanner2.id > 0) UnloadTexture(scoreboards.goalBanner2);
+        if (scoreboards.endOverlay.id > 0) UnloadTexture(scoreboards.endOverlay);
+        if (mainFont.texture.id > 0) UnloadFont(mainFont);
+    }
+};

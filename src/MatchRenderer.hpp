@@ -289,11 +289,11 @@ private:
                 DrawTexturePro(leftFlag, srcL, dstL, originL, -swingAngle + windAngle, WHITE);
             }
 
-            Texture2D rightFlag = match.getRightTeam().getFlagTexture();
+            Texture2D rightFlag = match.getRightTeam().getRightFlagTexture();
             if (rightFlag.id > 0) {
                 float fW = rightFlag.width * flagScale;
                 float fH = rightFlag.height * flagScale;
-                Rectangle srcP = { 0.0f, 0.0f, -static_cast<float>(rightFlag.width), static_cast<float>(rightFlag.height) };
+                Rectangle srcP = { 0.0f, 0.0f, static_cast<float>(rightFlag.width), static_cast<float>(rightFlag.height) };
                 Rectangle dstP = { boardX + topW - 150.0f, boardY + topH - 15.0f, fW * popScale, fH * popScale };
                 Vector2 originP = { 10.0f * popScale, (fH - 10.0f) * popScale };
                 DrawTexturePro(rightFlag, srcP, dstP, originP, swingAngle + windAngle, WHITE);
