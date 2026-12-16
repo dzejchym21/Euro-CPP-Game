@@ -2,8 +2,15 @@
 #include "GameAssets.hpp"
 #include "Match.hpp"
 #include "MatchRenderer.hpp"
+#include "QuickMatchSetupScreen.hpp"
 #include <algorithm>
-#include <chrono>
+#include <optional>
+
+enum class GameState {
+    QuickMatchSetup,
+    Playing
+};
+//
 
 int main() {
     const int virtualWidth = 1280;
@@ -19,20 +26,12 @@ int main() {
     GameAssets assets;
     assets.loadAll("assets/teams.json");
 
-    Team leftTeam  = assets.createTeam("NED", Side::Left, Formation::F1_2_2);
-    Team rightTeam = assets.createTeam("GER", Side::Right, Formation::F1_3_1);
-
-    MatchRules rules{
-        .allowDraw = true,
-        .realMatchDuration = std::chrono::seconds(180),
-        .extraTimeDuration = std::chrono::seconds(60),
-        .leftControl = PlayerControl::Human,
-        .rightControl = PlayerControl::AI,
-        .aiDifficulty = AiDifficulty::Hard
-    };
-
-    Match match(std::move(leftTeam), std::move(rightTeam), rules);
     MatchRenderer renderer = assets.createMatchRenderer(virtualWidth, virtualHeight);
+    QuickMatchSetupScreen setupScreen;
+    setupScreen.syncInitialFormations(assets);
+
+    GameState state = GameState::QuickMatchSetup;
+    std::optional<Match> currentMatch;
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
@@ -49,12 +48,37 @@ int main() {
             (GetMousePosition().y - offsetY) / scale
         };
 
-        match.update(dt, virtualMouse);
-        renderer.update(dt, match);
-
         BeginTextureMode(target);
         ClearBackground(BLACK);
-        renderer.draw(match);
+
+        if (state == GameState::QuickMatchSetup) {
+            SetupAction action = setupScreen.updateAndDraw(assets, virtualMouse, virtualWidth, virtualHeight);
+
+            if (action == SetupAction::StartMatch) {
+                currentMatch.emplace(setupScreen.buildMatch(assets));
+                renderer.reset();
+                state = GameState::Playing;
+            }
+        }
+        else if (state == GameState::Playing && currentMatch.has_value()) {
+            currentMatch->update(dt, virtualMouse);
+            renderer.update(dt, *currentMatch);
+            renderer.draw(*currentMatch);
+
+            if (currentMatch->getPhase() == MatchPhase::Finished) {
+                const char* hint = "PRESS SPACE TO CONTINUE";
+                Vector2 hintSize = MeasureTextEx(assets.getFont(), hint, 22.0f, 2.0f);
+                DrawTextEx(assets.getFont(), hint,
+                           { (virtualWidth - hintSize.x) * 0.5f, 665.0f },
+                           22.0f, 2.0f, Fade(WHITE, 0.85f));
+
+                if (IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER)) {
+                    currentMatch.reset();
+                    state = GameState::QuickMatchSetup;
+                }
+            }
+        }
+
         EndTextureMode();
 
         BeginDrawing();
