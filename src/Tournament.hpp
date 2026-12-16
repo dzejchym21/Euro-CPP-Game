@@ -3,6 +3,9 @@
 #include "Match.hpp"
 #include <string>
 #include <tuple>
+#include <chrono>
+#include <random>
+#include <string_view>
 #include <algorithm>
 #include <array>
 #include <vector>
@@ -19,8 +22,8 @@ enum class TournamentStage {
 struct Fixture {
     std::string homeCode;
     std::string awayCode;
-    int homeGoals;
-    int awayGoals;
+    int homeGoals = 0;
+    int awayGoals = 0;
     bool played = false;
     bool decidedByPenalties = false;
     int matchday = 1;
@@ -137,15 +140,12 @@ private:
     std::map<char, Group> groups;
     std::vector<Fixture> quarterFinals;
     std::vector<Fixture> semiFinals;
-    Fixture finalMatch;
+    Fixture finalMatch {};
 
     bool userEliminated = false;
     std::string championCode;
 
     mutable std::mt19937 rng{ std::random_device{}() };
-
-    //TODO:
-    void simulateFixture();
 
     void advanceFromGroupStage() {
         auto [a1, a2] = groups['A'].getAdvancingTeams();
@@ -194,4 +194,216 @@ private:
         if (!finalMatch.involves(userTeamCode)) userEliminated = true;
         stage = TournamentStage::Final;
     }
+
+    void simulateFixture(Fixture& f, const GameAssets& assets, bool allowDraw) {
+        if (f.played) return;
+
+        int rHome = static_cast<int>(assets.getPreset(f.homeCode).rating);
+        int rAway = static_cast<int>(assets.getPreset(f.awayCode).rating);
+
+        double diff = (rHome - rAway) / 14.0;
+        double lambdaHome = std::clamp(1.35 + diff * 0.45, 0.35, 3.4);
+        double lambdaAway = std::clamp(1.25 - diff * 0.45, 0.35, 3.4);
+
+        std::poisson_distribution<int> distHome(lambdaHome);
+        std::poisson_distribution<int> distAway(lambdaAway);
+
+        f.homeGoals = std::min(distHome(rng), 6);
+        f.awayGoals = std::min(distAway(rng), 6);
+        f.played = true;
+
+        if (!allowDraw && f.homeGoals == f.awayGoals) {
+            f.decidedByPenalties = true;
+            std::bernoulli_distribution coin(std::clamp(0.5 + diff * 0.08, 0.25, 0.75));
+            if (coin(rng)) {
+                f.homeGoals += 1;
+            } else {
+                f.awayGoals += 1;
+            }
+        }
+    }
+
+public:
+    void init(const GameAssets& assets, std::string_view selectedTeamCode, AiDifficulty aiDiff) {
+        userTeamCode = selectedTeamCode;
+        difficulty = aiDiff;
+        stage = TournamentStage::GroupStage;
+        currentMatchday = 1;
+        userEliminated = false;
+        championCode.clear();
+
+        groups.clear();
+        quarterFinals.clear();
+        semiFinals.clear();
+
+        std::map<char, int> slotCounter = { {'A', 0}, {'B', 0}, {'C', 0}, {'D', 0} };
+        for (char g : {'A', 'B', 'C', 'D'}) {
+            groups[g].id = g;
+        }
+
+        for (const auto& code : assets.getTeamCodes()) {
+            const auto& preset = assets.getPreset(code);
+            char g = preset.group;
+            int idx = slotCounter[g];
+            if (idx < 4) {
+                groups[g].standings[idx].teamCode = code;
+                slotCounter[g]++;
+            }
+        }
+
+        for (auto& [id, grp] : groups) {
+            grp.generateFixtures();
+            grp.recalculateStandings();
+        }
+    }
+
+    const Fixture* getNextUserFixture() const {
+        if (userEliminated || stage == TournamentStage::Completed) return nullptr;
+
+        if (stage == TournamentStage::GroupStage) {
+            for (const auto& [id, grp] : groups) {
+                for (const auto& f : grp.fixtures) {
+                    if (!f.played && f.matchday == currentMatchday && f.involves(userTeamCode)) {
+                        return &f;
+                    }
+                }
+            }
+        } else if (stage == TournamentStage::QuarterFinals) {
+            for (const auto& qf : quarterFinals) {
+                if (!qf.played && qf.involves(userTeamCode)) return &qf;
+            }
+        } else if (stage == TournamentStage::SemiFinals) {
+            for (const auto& sf : semiFinals) {
+                if (!sf.played && sf.involves(userTeamCode)) return &sf;
+            }
+        } else if (stage == TournamentStage::Final) {
+            if (!finalMatch.played && finalMatch.involves(userTeamCode)) return &finalMatch;
+        }
+
+        return nullptr;
+    }
+
+    Match createUserMatch(const GameAssets& assets, Formation userFormation, int halfDurationSeconds = 90) const {
+        const Fixture* next = getNextUserFixture();
+        bool userIsHome = (next->homeCode == userTeamCode);
+
+        Team leftTeam = userIsHome
+            ? assets.createTeam(next->homeCode, Side::Left, userFormation)
+            : assets.createTeam(next->homeCode, Side::Left);
+
+        Team rightTeam = userIsHome
+            ? assets.createTeam(next->awayCode, Side::Right)
+            : assets.createTeam(next->awayCode, Side::Right, userFormation);
+
+        bool isKnockout = (stage != TournamentStage::GroupStage);
+
+        MatchRules rules = {
+            .allowDraw = !isKnockout,
+            .realMatchDuration = std::chrono::seconds(halfDurationSeconds),
+            .extraTimeDuration = std::chrono::seconds(std::max(30, halfDurationSeconds / 3)),
+            .leftControl = userIsHome ? PlayerControl::Human : PlayerControl::AI,
+            .rightControl = !userIsHome ? PlayerControl::Human : PlayerControl::AI,
+            .aiDifficulty = difficulty
+        };
+
+        return Match(std::move(leftTeam), std::move(rightTeam), rules);
+    }
+
+    void recordUserMatchResult(int homeGoals, int awayGoals, const GameAssets& assets) {
+        if (stage == TournamentStage::GroupStage) {
+            for (auto& [id, grp] : groups) {
+                for (auto& f : grp.fixtures) {
+                    if (!f.played && f.matchday == currentMatchday) {
+                        if (f.involves(userTeamCode)) {
+                            f.homeGoals = homeGoals;
+                            f.awayGoals = awayGoals;
+                            f.played = true;
+                        } else {
+                            simulateFixture(f, assets, true);
+                        }
+                    }
+                }
+                grp.recalculateStandings();
+            }
+
+            if (currentMatchday < 3) {
+                currentMatchday++;
+            } else {
+                advanceFromGroupStage();
+            }
+        } else if (stage == TournamentStage::QuarterFinals) {
+            for (auto& qf : quarterFinals) {
+                if (!qf.played) {
+                    if (qf.involves(userTeamCode)) {
+                        qf.homeGoals = homeGoals;
+                        qf.awayGoals = awayGoals;
+                        qf.played = true;
+                    } else {
+                        simulateFixture(qf, assets, false);
+                    }
+                }
+            }
+            advanceFromQuarterFinals();
+        } else if (stage == TournamentStage::SemiFinals) {
+            for (auto& sf : semiFinals) {
+                if (!sf.played) {
+                    if (sf.involves(userTeamCode)) {
+                        sf.homeGoals = homeGoals;
+                        sf.awayGoals = awayGoals;
+                        sf.played = true;
+                    } else {
+                        simulateFixture(sf, assets, false);
+                    }
+                }
+            }
+            advanceFromSemiFinals();
+        } else if (stage == TournamentStage::Final) {
+            finalMatch.homeGoals = homeGoals;
+            finalMatch.awayGoals = awayGoals;
+            finalMatch.played = true;
+            championCode = finalMatch.getWinnerCode();
+            stage = TournamentStage::Completed;
+        }
+    }
+
+    void simulateRemainingTournament(const GameAssets& assets) {
+        while (stage != TournamentStage::Completed) {
+            if (stage == TournamentStage::GroupStage) {
+                for (auto& [id, grp] : groups) {
+                    for (auto& f : grp.fixtures) {
+                        if (!f.played && f.matchday == currentMatchday) {
+                            simulateFixture(f, assets, true);
+                        }
+                    }
+                    grp.recalculateStandings();
+                }
+                if (currentMatchday < 3) currentMatchday++;
+                else advanceFromGroupStage();
+            } else if (stage == TournamentStage::QuarterFinals) {
+                for (auto& f : quarterFinals) simulateFixture(f, assets, false);
+                advanceFromQuarterFinals();
+            } else if (stage == TournamentStage::SemiFinals) {
+                for (auto& f : semiFinals) simulateFixture(f, assets, false);
+                advanceFromSemiFinals();
+            } else if (stage == TournamentStage::Final) {
+                simulateFixture(finalMatch, assets, false);
+                championCode = finalMatch.getWinnerCode();
+                stage = TournamentStage::Completed;
+            }
+        }
+    }
+
+    const std::string& getUserTeamCode() const { return userTeamCode; }
+    TournamentStage getStage() const { return stage; }
+    int getCurrentMatchday() const { return currentMatchday; }
+    bool isUserEliminated() const { return userEliminated; }
+    const std::string& getChampionCode() const { return championCode; }
+
+    const Group& getGroup(char id) const { return groups.at(id); }
+    const Group& getUserGroup(const GameAssets& assets) const {
+        return groups.at(assets.getPreset(userTeamCode).group);
+    }
+    const std::vector<Fixture>& getQuarterFinals() const { return quarterFinals; }
+    const std::vector<Fixture>& getSemiFinals() const { return semiFinals; }
+    const Fixture& getFinalMatch() const { return finalMatch; }
 };

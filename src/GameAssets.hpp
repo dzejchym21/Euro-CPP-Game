@@ -13,6 +13,7 @@ struct TeamPreset {
     std::string name;
     int stars = 3;
     std::size_t rating = 75;
+    char group;
     Formation defaultFormation = Formation::F1_3_1;
     Texture2D puckTex{};
     Texture2D flagLeftTex{};
@@ -75,6 +76,8 @@ public:
             preset.puckTex = loadTextureFiltered(item.at("puck").get<std::string>());
             preset.flagLeftTex = loadTextureFiltered(item.at("flag").get<std::string>());
             preset.flagRightTex = loadTextureFiltered(item.at("flagRight").get<std::string>());
+            std::string grpStr = item.at("group").get<std::string>();
+            preset.group = grpStr.empty() ? 'A' : grpStr[0];
 
             teamCodes.push_back(preset.code);
             teams.emplace(preset.code, std::move(preset));
@@ -83,7 +86,21 @@ public:
 
     Team createTeam(const std::string& code, Side side, Formation formation) const {
         const auto& p = teams.at(code);
-        return Team(p.name, p.code, side, p.rating, formation, p.puckTex, p.flagLeftTex, p.flagRightTex);
+        return Team(p.name, p.code, side, p.rating, p.group, formation, p.puckTex, p.flagLeftTex, p.flagRightTex);
+    }
+
+    Team createTeam(const std::string& code, Side side) const {
+        static constexpr std::array<Formation, 4> kFormations = {
+            Formation::F1_2_2,
+            Formation::F1_3_1,
+            Formation::F1_1_1_2,
+            Formation::F1_2_1_1
+        };
+
+        static thread_local std::mt19937 rng{ std::random_device{}() };
+        std::uniform_int_distribution<std::size_t> dist(0, kFormations.size() - 1);
+
+        return createTeam(code, side, kFormations[dist(rng)]);
     }
 
     const TeamPreset& getPreset(const std::string& code) const { return teams.at(code); }

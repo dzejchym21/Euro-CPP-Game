@@ -5,7 +5,8 @@
     "rating": 72,
     "puck": "assets/pucks/pol.png",
     "flag": "assets/flags/poland.png",
-    "flagRight": "assets/flags/polandR.png"
+    "flagRight": "assets/flags/polandR.png",
+    "group": "A"
   },
   {
     "code": "GRE",
@@ -13,7 +14,8 @@
     "rating": 74,
     "puck": "assets/pucks/gre.png",
     "flag": "assets/flags/greece.png",
-    "flagRight": "assets/flags/greeceR.png"
+    "flagRight": "assets/flags/greeceR.png",
+    "group": "A"
   },
   {
     "code": "RUS",
@@ -21,7 +23,8 @@
     "rating": 82,
     "puck": "assets/pucks/rus.png",
     "flag": "assets/flags/russia.png",
-    "flagRight": "assets/flags/russiaR.png"
+    "flagRight": "assets/flags/russiaR.png",
+    "group": "A"
   },
   {
     "code": "CZE",
@@ -29,7 +32,8 @@
     "rating": 76,
     "puck": "assets/pucks/cze.png",
     "flag": "assets/flags/cechia.png",
-    "flagRight": "assets/flags/cechiaR.png"
+    "flagRight": "assets/flags/cechiaR.png",
+    "group": "A"
   },
   {
     "code": "NED",
@@ -37,7 +41,8 @@
     "rating": 84,
     "puck": "assets/pucks/ned.png",
     "flag": "assets/flags/nederlands.png",
-    "flagRight": "assets/flags/nederlandsR.png"
+    "flagRight": "assets/flags/nederlandsR.png",
+    "group": "B"
   },
   {
     "code": "DEN",
@@ -45,7 +50,8 @@
     "rating": 78,
     "puck": "assets/pucks/den.png",
     "flag": "assets/flags/denmark.png",
-    "flagRight": "assets/flags/denmarkR.png"
+    "flagRight": "assets/flags/denmarkR.png",
+    "group": "B"
   },
   {
     "code": "GER",
@@ -53,7 +59,8 @@
     "rating": 90,
     "puck": "assets/pucks/ger.png",
     "flag": "assets/flags/germany.png",
-    "flagRight": "assets/flags/germanyR.png"
+    "flagRight": "assets/flags/germanyR.png",
+    "group": "B"
   },
   {
     "code": "POR",
@@ -61,7 +68,8 @@
     "rating": 86,
     "puck": "assets/pucks/por.png",
     "flag": "assets/flags/portugal.png",
-    "flagRight": "assets/flags/portugalR.png"
+    "flagRight": "assets/flags/portugalR.png",
+    "group": "B"
   },
   {
     "code": "ESP",
@@ -69,7 +77,8 @@
     "rating": 96,
     "puck": "assets/pucks/esp.png",
     "flag": "assets/flags/spain.png",
-    "flagRight": "assets/flags/spainR.png"
+    "flagRight": "assets/flags/spainR.png",
+    "group": "C"
   },
   {
     "code": "ITA",
@@ -77,7 +86,8 @@
     "rating": 92,
     "puck": "assets/pucks/ita.png",
     "flag": "assets/flags/italy.png",
-    "flagRight": "assets/flags/italyR.png"
+    "flagRight": "assets/flags/italyR.png",
+    "group": "C"
   },
   {
     "code": "IRL",
@@ -85,7 +95,8 @@
     "rating": 76,
     "puck": "assets/pucks/irl.png",
     "flag": "assets/flags/ireland.png",
-    "flagRight": "assets/flags/irelandR.png"
+    "flagRight": "assets/flags/irelandR.png",
+    "group": "C"
   },
   {
     "code": "CRO",
@@ -93,7 +104,8 @@
     "rating": 84,
     "puck": "assets/pucks/cro.png",
     "flag": "assets/flags/croatia.png",
-    "flagRight": "assets/flags/croatiaR.png"
+    "flagRight": "assets/flags/croatiaR.png",
+    "group": "C"
   },
   {
     "code": "UKR",
@@ -101,7 +113,8 @@
     "rating": 76,
     "puck": "assets/pucks/ukr.png",
     "flag": "assets/flags/ukraine.png",
-    "flagRight": "assets/flags/ukraineR.png"
+    "flagRight": "assets/flags/ukraineR.png",
+    "group": "D"
   },
   {
     "code": "SWE",
@@ -109,7 +122,8 @@
     "rating": 80,
     "puck": "assets/pucks/swe.png",
     "flag": "assets/flags/sweden.png",
-    "flagRight": "assets/flags/swedenR.png"
+    "flagRight": "assets/flags/swedenR.png",
+    "group": "D"
   },
   {
     "code": "FRA",
@@ -117,7 +131,8 @@
     "rating": 82,
     "puck": "assets/pucks/fra.png",
     "flag": "assets/flags/france.png",
-    "flagRight": "assets/flags/franceR.png"
+    "flagRight": "assets/flags/franceR.png",
+    "group": "D"
   },
   {
     "code": "ENG",
@@ -125,6 +140,7 @@
     "rating": 86,
     "puck": "assets/pucks/eng.png",
     "flag": "assets/flags/england.png",
-    "flagRight": "assets/flags/englandR.png"
+    "flagRight": "assets/flags/englandR.png",
+    "group": "D"
   }
 ]

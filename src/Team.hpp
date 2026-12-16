@@ -19,6 +19,7 @@ private:
     std::string shortName;
     Side side;
     std::size_t rating;
+    char group;
     Formation formation;
     Texture2D puckTexture;
     Texture2D flagTexture;
@@ -29,12 +30,13 @@ public:
         std::string shortName,
         Side side,
         std::size_t rating,
+        char group,
         Formation formation,
         Texture2D puckTexture,
         Texture2D flagTexture,
         Texture2D flagRightTexture)
             : name(name), shortName(shortName),
-            side(side), rating(rating), formation(formation),
+            side(side), rating(rating), group(group), formation(formation),
             puckTexture(puckTexture), flagTexture(flagTexture),
             flagRightTexture(flagRightTexture),
             pucks{{
@@ -127,6 +129,7 @@ public:
     }
 
     std::size_t getRating() const { return rating;}
+    char getGroup() const { return group;}
     std::span<Puck> getPucks() { return pucks; }
     std::span<const Puck> getPucks() const { return pucks; }
     Side getSide() const { return side; }
