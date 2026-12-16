@@ -89,7 +89,7 @@ private:
         const TeamPreset& preset = assets.getPreset(codes[teamIdx]);
         Font font = assets.getFont();
 
-        DrawRectangleRounded(cardRect, 0.12f, 12, Fade(BLACK, 0.80f));
+        DrawRectangleRounded(cardRect, 0.12f, 12, Fade(BLACK, 0.60f));
         DrawRectangleRoundedLinesEx(cardRect, 0.12f, 12, 2.0f, Fade(WHITE, 0.25f));
 
         float centerX = cardRect.x + cardRect.width * 0.5f;
