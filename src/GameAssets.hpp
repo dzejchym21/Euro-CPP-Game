@@ -30,6 +30,8 @@ private:
     Texture2D ballTex{};
     Texture2D goalTex{};
     Texture2D menuBgTex{};
+    Texture2D groupBgTex{};
+    Texture2D euroLogoTex{};
     ScoreboardTextures scoreboards{};
     Font mainFont{};
 
@@ -52,7 +54,8 @@ public:
         ballTex     = loadTextureFiltered("assets/pucks/ball.png");
         goalTex     = loadTextureFiltered("assets/goal.png");
         menuBgTex   = loadTextureFiltered("assets/menu_bg.png");
-        // euroLogoTex = loadTextureFiltered("assets/euro2012_logo.png");
+        groupBgTex = loadTextureFiltered("assets/groups_bg.png");
+        euroLogoTex = loadTextureFiltered("assets/logo.png");
 
         scoreboards = ScoreboardTextures{
             .matchHud    = loadTextureFiltered("assets/scoreboard/matchScore.png"),
@@ -108,7 +111,8 @@ public:
 
     Font getFont() const { return mainFont; }
     Texture2D getMenuBg() const { return menuBgTex; }
-    // Texture2D getEuroLogo() const { return euroLogoTex; }
+    Texture2D getGroupBg() const { return groupBgTex; }
+    Texture2D getEuroLogo() const { return euroLogoTex; }
 
     MatchRenderer createMatchRenderer(int vWidth = 1280, int vHeight = 720) const {
         return MatchRenderer(stadiumTex, pitchTex, ballTex, goalTex, scoreboards, mainFont, vWidth, vHeight);
@@ -130,6 +134,8 @@ public:
         if (ballTex.id > 0) UnloadTexture(ballTex);
         if (goalTex.id > 0) UnloadTexture(goalTex);
         if (menuBgTex.id > 0) UnloadTexture(menuBgTex);
+        if (groupBgTex.id > 0) UnloadTexture(groupBgTex);
+        if (euroLogoTex.id > 0) UnloadTexture(euroLogoTex);
         if (scoreboards.matchHud.id > 0) UnloadTexture(scoreboards.matchHud);
         if (scoreboards.goalBanner1.id > 0) UnloadTexture(scoreboards.goalBanner1);
         if (scoreboards.goalBanner2.id > 0) UnloadTexture(scoreboards.goalBanner2);

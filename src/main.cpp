@@ -3,14 +3,17 @@
 #include "Match.hpp"
 #include "MatchRenderer.hpp"
 #include "QuickMatchSetupScreen.hpp"
+#include "TournamentSelectScreen.hpp"
+#include "Tournament.hpp"
 #include <algorithm>
 #include <optional>
 
 enum class GameState {
     QuickMatchSetup,
+    TournamentSelect,
+    TournamentHub,
     Playing
 };
-//
 
 int main() {
     const int virtualWidth = 1280;
@@ -30,8 +33,13 @@ int main() {
     QuickMatchSetupScreen setupScreen;
     setupScreen.syncInitialFormations(assets);
 
-    GameState state = GameState::QuickMatchSetup;
+    Tournament tournament;
+    TournamentSelectScreen tourSelectScreen;
+    // TournamentHubScreen tourHubScreen;
+
+    GameState state = GameState::TournamentSelect;
     std::optional<Match> currentMatch;
+    bool inTournamentMatch = false;
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
@@ -59,8 +67,17 @@ int main() {
                 renderer.reset();
                 state = GameState::Playing;
             }
-        }
-        else if (state == GameState::Playing && currentMatch.has_value()) {
+        } else if (state == GameState::TournamentSelect) {
+            TournamentSelectAction action = tourSelectScreen.updateAndDraw(assets, virtualMouse, virtualWidth, virtualHeight);
+            if (action == TournamentSelectAction::StartTournament) {
+                tournament.init(assets, tourSelectScreen.getSelectedTeamCode(assets), tourSelectScreen.getSelectedDifficulty());
+                // tourHubScreen.syncToUserGroup(assets, tournament);
+                state = GameState::TournamentHub;
+            } else if (action == TournamentSelectAction::Back) {
+                // Tu bedzie MENU!!!!
+                state = GameState::QuickMatchSetup;
+            }
+        } else if (state == GameState::Playing && currentMatch.has_value()) {
             currentMatch->update(dt, virtualMouse);
             renderer.update(dt, *currentMatch);
             renderer.draw(*currentMatch);
