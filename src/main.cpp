@@ -4,6 +4,7 @@
 #include "MatchRenderer.hpp"
 #include "QuickMatchSetupScreen.hpp"
 #include "TournamentSelectScreen.hpp"
+#include "TournamentHubScreen.hpp"
 #include "Tournament.hpp"
 #include <algorithm>
 #include <optional>
@@ -35,7 +36,7 @@ int main() {
 
     Tournament tournament;
     TournamentSelectScreen tourSelectScreen;
-    // TournamentHubScreen tourHubScreen;
+    TournamentHubScreen tourHub;
 
     GameState state = GameState::TournamentSelect;
     std::optional<Match> currentMatch;
@@ -77,7 +78,9 @@ int main() {
                 // Tu bedzie MENU!!!!
                 state = GameState::QuickMatchSetup;
             }
-        } else if (state == GameState::Playing && currentMatch.has_value()) {
+        } else if (state == GameState::TournamentHub) {
+            tourHub.updateAndDraw(assets, tournament, virtualMouse);
+        }   else if (state == GameState::Playing && currentMatch.has_value()) {
             currentMatch->update(dt, virtualMouse);
             renderer.update(dt, *currentMatch);
             renderer.draw(*currentMatch);

@@ -253,7 +253,7 @@ public:
 
         for (auto& [id, grp] : groups) {
             grp.generateFixtures();
-            grp.recalculateStandings();
+            // grp.recalculateStandings();
         }
     }
 
