@@ -72,14 +72,29 @@ int main() {
             TournamentSelectAction action = tourSelectScreen.updateAndDraw(assets, virtualMouse, virtualWidth, virtualHeight);
             if (action == TournamentSelectAction::StartTournament) {
                 tournament.init(assets, tourSelectScreen.getSelectedTeamCode(assets), tourSelectScreen.getSelectedDifficulty());
-                // tourHubScreen.syncToUserGroup(assets, tournament);
+                tourHub.syncToUserGroup(assets, tournament);
                 state = GameState::TournamentHub;
             } else if (action == TournamentSelectAction::Back) {
                 // Tu bedzie MENU!!!!
                 state = GameState::QuickMatchSetup;
             }
         } else if (state == GameState::TournamentHub) {
-            tourHub.updateAndDraw(assets, tournament, virtualMouse);
+            HubAction action = tourHub.updateAndDraw(assets, tournament, virtualMouse);
+            if (action == HubAction::BackToMenu) {
+                state = GameState::TournamentSelect;
+            } else if (action == HubAction::PlayNextMatch) {
+                inTournamentMatch = true;
+                currentMatch.emplace(tournament.createUserMatch(
+                        assets,
+                        tourHub.getSelectedFormation(),
+                        tourHub.getSelectedDurationSeconds()
+                        ));
+                renderer.reset();
+                state = GameState::Playing;
+            } else if (action == HubAction::SimulateRest) {
+                tournament.simulateRemainingTournament(assets);
+            }
+
         }   else if (state == GameState::Playing && currentMatch.has_value()) {
             currentMatch->update(dt, virtualMouse);
             renderer.update(dt, *currentMatch);
@@ -93,8 +108,18 @@ int main() {
                            22.0f, 2.0f, Fade(WHITE, 0.85f));
 
                 if (IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER)) {
+                    if (inTournamentMatch) {
+                        tournament.recordUserMatchResult(
+                            currentMatch->getScoreLeft(),
+                            currentMatch->getScoreRight(),
+                            assets
+                        );
+                        tourHub.syncToUserGroup(assets, tournament);
+                        state = GameState::TournamentHub;
+                    } else {
+                        state = GameState::QuickMatchSetup;
+                    }
                     currentMatch.reset();
-                    state = GameState::QuickMatchSetup;
                 }
             }
         }

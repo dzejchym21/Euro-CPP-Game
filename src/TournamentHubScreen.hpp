@@ -177,17 +177,207 @@ private:
         }
     }
 
+    void drawNextMatchCard(const GameAssets& assets, const Tournament& tour, Rectangle card) const {
+        Font font = assets.getFont();
+        DrawRectangleRounded(card, 0.09f, 12, Fade(BLACK, 0.65f));
+        DrawRectangleRoundedLinesEx(card, 0.09f, 12, 2.0f, Fade(GOLD, 0.45f));
+
+        const Fixture* next = tour.getNextUserFixture();
+        float centerX = card.x + card.width * 0.5f;
+
+        if (!next) {
+            const char* msg = tour.isUserEliminated() ? "YOU ARE OUT OF THE TOURNAMENT" : "TOURNAMENT COMPLETED";
+            Vector2 mSz = MeasureTextEx(font, msg, 24.0f, 2.0f);
+            DrawTextEx(font, msg, { centerX - mSz.x * 0.5f, card.y + card.height * 0.5f - 12.0f }, 24.0f, 2.0f, GOLD);
+            return;
+        }
+
+        const auto& homeP = assets.getPreset(next->homeCode);
+        const auto& awayP = assets.getPreset(next->awayCode);
+
+        drawFlagFit(homeP.flagLeftTex, { card.x + 28.0f, card.y + 14.0f, 125.0f, 82.0f });
+        std::string hName = toUpper(homeP.name);
+        Vector2 hSz = MeasureTextEx(font, hName.c_str(), 20.0f, 1.5f);
+        DrawTextEx(font, hName.c_str(), { card.x + 90.0f - hSz.x * 0.5f, card.y + 112.0f}, 20.0f, 1.5f, WHITE);
+        drawStars(card.x + 90.0f, card.y + 142.0f, std::round(homeP.rating / 20.0f));
+
+        Vector2 vsSz = MeasureTextEx(font, "VS", 22.0f, 2.0f);
+        DrawTextEx(font, "VS", { centerX - vsSz.x * 0.5f, card.y + 52.0f}, 22.0f, 2.0f, Fade(GOLD, 0.75f));
+
+        drawFlagFit(awayP.flagRightTex, { card.x + card.width - 153.0f, card.y + 14.0f, 125.0f, 82.0f });
+        std::string aName = toUpper(awayP.name);
+        Vector2 aSz = MeasureTextEx(font, aName.c_str(), 20.0f, 1.5f);
+        DrawTextEx(font, aName.c_str(), { card.x + card.width - 90.0f - aSz.x * 0.5f, card.y + 112.0f }, 20.0f, 1.5f, WHITE);
+        drawStars(card.x + card.width - 90.0f, card.y + 142.0f, std::round(homeP.rating / 20.0f));
+
+        DrawLineEx( { card.x + 20.0f, card.y + 184.0f}, { card.x + card.width - 20.0f, card.y + 184.0f}, 4.0f, GOLD);
+
+        Rectangle banner = { centerX - 115.0f, card.y + 170.0f, 230.0f, 28.0f };
+        DrawRectangleRounded(banner, 0.35f, 8, GOLD);
+        Vector2 bSz = MeasureTextEx(font, "NEXT FIXTURE", 16.0f, 1.5f);
+        DrawTextEx(font, "NEXT FIXTURE", { centerX - bSz.x * 0.5f, banner.y + 6.0f}, 16.0f, 1.5f, BLACK);
+
+        const char* subLabel;
+        switch (tour.getStage()) {
+            case TournamentStage::GroupStage:
+                subLabel = TextFormat("GROUP %c: MATCH DAY %d", homeP.group, tour.getCurrentMatchday());
+                break;
+            case TournamentStage::QuarterFinals:
+                subLabel = "QUARTERFINAL";
+                break;
+            case TournamentStage::SemiFinals:
+                subLabel = "SEMIFINAL";
+                break;
+            case TournamentStage::Final:
+                subLabel = "FINAL";
+                break;
+            default:
+                subLabel = "NA";
+                break;
+        }
+        Vector2 sSz = MeasureTextEx(font, subLabel, 14.0f, 1.5f);
+        DrawTextEx(font, subLabel, { centerX - sSz.x * 0.5f, card.y + 210.0f }, 14.0f, 1.5f, GOLD);
+    }
+
+    void drawScheduleCard(const GameAssets& assets, const Tournament& tour, Rectangle card) const {
+        Font font = assets.getFont();
+        DrawRectangleRounded(card, 0.08f, 12, Fade(BLACK, 0.65f));
+        DrawRectangleRoundedLinesEx(card, 0.08f, 12, 2.0f, Fade(GOLD, 0.45f));
+
+        constexpr std::array<char, 4> kGroups = {'A', 'B', 'C', 'D'};
+        char currentGroupChar = kGroups[viewedGroupIdx];
+
+        const std::vector<Fixture>* listPtr = &tour.getGroup(currentGroupChar).fixtures;
+        const char* header = TextFormat("FIXTURES * GROUP %c", currentGroupChar);
+
+        Vector2 hSz = MeasureTextEx(font, header, 18.0f, 1.5f);
+        DrawTextEx(font, header, { card.x + (card.width - hSz.x) * 0.5f, card.y + 12.0f }, 18.0f, 1.5f, GOLD);
+
+        const Fixture* nextUser = tour.getNextUserFixture();
+
+        auto drawFixtureRow = [&](const Fixture& f, float y, float rowH) {
+            bool isUserNextMatch = (nextUser && !f.played &&
+                                    f.homeCode == nextUser->homeCode &&
+                                    f.awayCode == nextUser->awayCode &&
+                                    f.matchday == nextUser->matchday);
+
+            Rectangle r = { card.x + 16.0f, y, card.width - 32.0f, rowH};
+            DrawRectangleRounded(r, 0.25f, 8, isUserNextMatch ? Fade(GOLD, 0.26f) : Fade(WHITE, 0.05f));
+            DrawRectangleRoundedLinesEx(r, 0.25f, 8, isUserNextMatch ? 2.0f : 1.0f, isUserNextMatch ? GOLD : Fade(WHITE, 0.12f));
+
+            const auto& hP = assets.getPreset(f.homeCode);
+            const auto& aP = assets.getPreset(f.awayCode);
+
+            drawFlagFit(hP.flagLeftTex, { r.x + 6.0f, r.y + 4.0f, 36.0f, rowH - 8.0f });
+            drawFlagFit(aP.flagRightTex, { r.x + r.width - 42.0f, r.y + 4.0f, 36.0f, rowH - 8.0f });
+
+            std::string hName = toUpper(hP.name);
+            std::string aName = toUpper(aP.name);
+            const char* midTxt = f.played ? TextFormat("%d - %d", f.homeGoals, f.awayGoals) : "VS";
+            const char* statusTxt = f.played ? "FULL TIME" : (isUserNextMatch ? "NEXT FIXTURE" : "UPCOMING");
+
+            float centerX = r.x + r.width * 0.5f;
+            Vector2 mSz = MeasureTextEx(font, midTxt, 17.0f, 1.5f);
+            DrawTextEx(font, midTxt, { centerX - mSz.x * 0.5f, r.y + 4.0f }, 17.0f, 1.5f, f.played ? WHITE : GOLD);
+
+            Vector2 hSz = MeasureTextEx(font, hName.c_str(), 15.0f, 1.0f);
+            DrawTextEx(font, hName.c_str(), { centerX - mSz.x * 0.5f - 10.0f - hSz.x, r.y + 5.0f }, 15.0f, 1.0f, WHITE);
+            DrawTextEx(font, aName.c_str(), { centerX + mSz.x * 0.5f + 10.0f, r.y + 5.0f }, 15.0f, 1.0f, WHITE);
+
+            Vector2 stSz = MeasureTextEx(font, statusTxt, 11.0f, 1.0f);
+            Color stCol = isUserNextMatch ? GOLD : Fade(WHITE, 0.55f);
+            DrawTextEx(font, statusTxt, { centerX - stSz.x * 0.5f, r.y + rowH - 14.0f }, 11.0f, 1.0f, stCol);
+        };
+
+        if (listPtr) {
+            int count = static_cast<int>(listPtr->size());
+            float rowH = (count >= 4) ? 40.0f : 52.0f;
+            float gap = (count >= 4) ? 4.0 : 10.0f;
+            for (int i = 0; i < count; ++i) {
+                drawFixtureRow((*listPtr)[i], card.y + 40.0f + i * (rowH + gap), rowH);
+            }
+        }
+    }
+
+    void drawMiniOptionPill(Font font, Vector2 mouse, Rectangle rect, const char* label, const char* value, int& idx, int count) const {
+        DrawRectangleRounded(rect, 0.25f, 10, Fade(BLACK, 0.78f));
+        DrawRectangleRoundedLinesEx(rect, 0.25f, 10, 1.5f, Fade(GOLD, 0.45f));
+
+        Vector2 lblSz = MeasureTextEx(font, label, 13.0f, 1.5f);
+        DrawTextEx(font, label, { rect.x + (rect.width - lblSz.x) * 0.5f, rect.y + 7.0f }, 13.0f, 1.5f, GOLD);
+
+        Rectangle valRow = { rect.x + 8.0f, rect.y + 24.0f, rect.width - 16.0f, 34.0f };
+        drawArrowRow(font, mouse, valRow, value, 21.0f);
+        int delta = handleArrowRowClick(mouse, valRow);
+        if (delta != 0) {
+            idx = wrapIndex(idx, delta, count);
+        }
+    }
+
 public:
-    // HELP!
-    void updateAndDraw(const GameAssets& assets, const Tournament& tour, Vector2 mouse, int vWidth = 1280, int vHeight = 720) {
+    void syncToUserGroup(const GameAssets& assets, const Tournament& tour) {
+        char g = assets.getPreset(tour.getUserTeamCode()).group;
+        if (g >= 'A' && g <= 'D') {
+            viewedGroupIdx = g - 'A';
+        }
+    }
+
+    HubAction updateAndDraw(const GameAssets& assets, const Tournament& tour, Vector2 virtualMouse, int vWidth = 1280, int vHeight = 720) {
+        Font font = assets.getFont();
         Texture2D menuBg = assets.getMenuBg();
         DrawTexturePro(menuBg,
             { 0.0f, 0.0f, static_cast<float>(menuBg.width), static_cast<float>(menuBg.height) },
             { 0.0f, 0.0f, static_cast<float>(vWidth), static_cast<float>(vHeight)},
             { 0.0f, 0.0f }, 0.0f, WHITE);
 
-
         Rectangle mainPanel = { 55.0f, 110.0f, 700.0f, 405.0f };
-        drawGroupTablePanel(assets, tour, mouse, mainPanel);
+        drawGroupTablePanel(assets, tour, virtualMouse, mainPanel);
+
+        Rectangle card = { 800.0f, 110.0f, 400.0f, 230.0f };
+        drawNextMatchCard(assets, tour, card);
+
+        Rectangle scheduleCard = { 800.0f, 360.0f, 400.0f, 320.0f};
+        drawScheduleCard(assets, tour, scheduleCard);
+
+        const char* durLabels[] = { "1 MIN", "1.5 MIN", "3 MIN" };
+        drawMiniOptionPill(font, virtualMouse, { 55.0f, 530.0f, 320.0f, 68.0f }, "FORMATION", formationToString(kFormations[formIdx]), formIdx, 4);
+        drawMiniOptionPill(font, virtualMouse, { 415.0f, 530.0f, 320.0f, 68.0f }, "TIME", durLabels[durationOptionIdx], durationOptionIdx, 3);
+
+        Rectangle backBtn = { 55.0f, 650.0f, 320.0f, 66.0f };
+        Rectangle playBtn = { 415.0f, 650.0f, 320.0f, 66.0f };
+
+        bool backHover = CheckCollisionPointRec(virtualMouse, backBtn);
+        DrawRectangleRounded(backBtn, 0.25f, 10, backHover ? Fade(BLACK, 0.9f) : Fade(BLACK, 0.75f));
+        DrawRectangleRoundedLinesEx(backBtn, 0.25f, 10, 2.0f, backHover ? GOLD : Fade(WHITE, 0.4f));
+        Vector2 backTxt = MeasureTextEx(font, "BACK", 26.0f, 2.0f);
+        DrawTextEx(font, "BACK", { backBtn.x + (backBtn.width - backTxt.x) * 0.5f, backBtn.y + (backBtn.height - backTxt.y) * 0.5f }, 26.0f, 2.0f, backHover ? GOLD : WHITE);
+
+        const Fixture* next = tour.getNextUserFixture();
+        bool canPlay = (next != nullptr);
+        bool canSimRest = (!canPlay && tour.getStage() != TournamentStage::Completed);
+
+        const char* actionLabel = canPlay ? "PLAY" : (canSimRest ? "SIMULATE REST" : "NEW TOURNAMENT");
+        bool playHover = CheckCollisionPointRec(virtualMouse, playBtn);
+        Color playFill = playHover ? Color{ 165, 32, 130, 255 } : Color{ 125, 20, 98, 255 };
+        DrawRectangleRounded(playBtn, 0.25f, 10, playFill);
+        DrawRectangleRoundedLinesEx(playBtn, 0.25f, 10, 2.5f, GOLD);
+        Vector2 playTxt = MeasureTextEx(font, actionLabel, 24.0f, 2.0f);
+        DrawTextEx(font, actionLabel, { playBtn.x + (playBtn.width - playTxt.x) * 0.5f, playBtn.y + (playBtn.height - playTxt.y) * 0.5f }, 24.0f, 2.0f, GOLD);
+
+        if (backHover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return HubAction::BackToMenu;
+        if ((playHover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || IsKeyPressed(KEY_ENTER)) {
+            if (canPlay) return HubAction::PlayNextMatch;
+            if (canSimRest) return HubAction::SimulateRest;
+            return HubAction::BackToMenu;
+        }
+
+        return HubAction::None;
+    }
+
+    Formation getSelectedFormation() const { return kFormations[formIdx]; }
+
+    int getSelectedDurationSeconds() const {
+        constexpr std::array<int, 3> kDurations = { 60, 90, 180 };
+        return kDurations[durationOptionIdx];
     }
 };
