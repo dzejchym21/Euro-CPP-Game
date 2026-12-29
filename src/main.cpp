@@ -13,7 +13,8 @@ enum class GameState {
     QuickMatchSetup,
     TournamentSelect,
     TournamentHub,
-    Playing
+    Playing,
+    TEST
 };
 
 int main() {
@@ -64,6 +65,7 @@ int main() {
             SetupAction action = setupScreen.updateAndDraw(assets, virtualMouse, virtualWidth, virtualHeight);
 
             if (action == SetupAction::StartMatch) {
+                inTournamentMatch = false;
                 currentMatch.emplace(setupScreen.buildMatch(assets));
                 renderer.reset();
                 state = GameState::Playing;
@@ -95,7 +97,7 @@ int main() {
                 tournament.simulateRemainingTournament(assets);
             }
 
-        }   else if (state == GameState::Playing && currentMatch.has_value()) {
+        }   else if (currentMatch.has_value()) {
             currentMatch->update(dt, virtualMouse);
             renderer.update(dt, *currentMatch);
             renderer.draw(*currentMatch);

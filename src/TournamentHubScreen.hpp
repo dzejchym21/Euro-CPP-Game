@@ -17,6 +17,7 @@ private:
     int viewedGroupIdx = 0;
     int formIdx = 0;
     int durationOptionIdx = 0;
+    bool showKnockoutBracket = false;
 
     static constexpr std::array<Formation, 4> kFormations = {
         Formation::F1_2_2,
@@ -208,7 +209,7 @@ private:
         std::string aName = toUpper(awayP.name);
         Vector2 aSz = MeasureTextEx(font, aName.c_str(), 20.0f, 1.5f);
         DrawTextEx(font, aName.c_str(), { card.x + card.width - 90.0f - aSz.x * 0.5f, card.y + 112.0f }, 20.0f, 1.5f, WHITE);
-        drawStars(card.x + card.width - 90.0f, card.y + 142.0f, std::round(homeP.rating / 20.0f));
+        drawStars(card.x + card.width - 90.0f, card.y + 142.0f, std::round(awayP.rating / 20.0f));
 
         DrawLineEx( { card.x + 20.0f, card.y + 184.0f}, { card.x + card.width - 20.0f, card.y + 184.0f}, 4.0f, GOLD);
 
@@ -300,7 +301,7 @@ private:
     }
 
     void drawMiniOptionPill(Font font, Vector2 mouse, Rectangle rect, const char* label, const char* value, int& idx, int count) const {
-        DrawRectangleRounded(rect, 0.25f, 10, Fade(BLACK, 0.78f));
+        DrawRectangleRounded(rect, 0.25f, 10, Fade(BLACK, 0.65f));
         DrawRectangleRoundedLinesEx(rect, 0.25f, 10, 1.5f, Fade(GOLD, 0.45f));
 
         Vector2 lblSz = MeasureTextEx(font, label, 13.0f, 1.5f);
@@ -314,15 +315,159 @@ private:
         }
     }
 
+    void drawMatchBox(const GameAssets& assets, const Tournament& tour, Rectangle rect,
+                  const Fixture* fix, const char* placeholderTop, const char* placeholderBottom, bool isFinal) const {
+        Font font = assets.getFont();
+        Texture2D matchBg = (isFinal) ? assets.getFinalBg() : assets.getGroupBg();
+        const Fixture* nextUser = tour.getNextUserFixture();
+
+        bool isUserNext = (fix && nextUser && !fix->played &&
+                           fix->homeCode == nextUser->homeCode &&
+                           fix->awayCode == nextUser->awayCode &&
+                           fix->matchday == nextUser->matchday);
+
+        if (matchBg.id > 0) {
+            DrawTexturePro(matchBg,
+                           { 0.0f, 0.0f, static_cast<float>(matchBg.width), static_cast<float>(matchBg.height) },
+                           rect, { 0.0f, 0.0f }, 0.0f, WHITE);
+        } else {
+            DrawRectangleRounded(rect, 0.14f, 8, Fade(BLACK, 0.72f));
+        }
+
+        if (isUserNext) {
+            DrawRectangleRoundedLinesEx(rect, 0.14f, 8, 2.5f, GOLD);
+        }
+
+        float padX = 25.0f;
+        float padY = 35.0f;
+        float gap = 10.0f;
+        float rowH = (rect.height - padY * 2.0f - gap) * 0.5f;
+
+        auto drawTeamLine = [&](float rowY, const std::string& code, const char* fallback, int goals, bool played, bool won) {
+            Rectangle rowRect = { rect.x + padX, rowY, rect.width - padX * 2.0f, rowH };
+            Color rowBg = won ? Color{ 50, 74, 53, 210 } : Fade(BLACK, 0.65f);
+            Color rowBorder = won ? Color{ 94, 148, 94, 255 } : Fade(GOLD, 0.35f);
+
+            DrawRectangleRounded(rowRect, 0.25f, 8, rowBg);
+            DrawRectangleRoundedLinesEx(rowRect, 0.25f, 8, 1.5f, rowBorder);
+
+            if (!code.empty()) {
+                const TeamPreset& p = assets.getPreset(code);
+                drawFlagFit(p.flagLeftTex, { rowRect.x + 6.0f, rowRect.y + 4.0f, 34.0f, rowRect.height - 8.0f });
+
+                std::string nameUpper = toUpper(p.name);
+                DrawTextEx(font, code.c_str(),
+                           { rowRect.x + 46.0f, rowRect.y + (rowRect.height - 16.0f) * 0.5f },
+                           16.0f, 1.2f, won ? GOLD : WHITE);
+
+                const char* scoreTxt = played ? TextFormat("%d", goals) : "-";
+                Vector2 scSz = MeasureTextEx(font, scoreTxt, 18.0f, 1.0f);
+                DrawTextEx(font, scoreTxt,
+                           { rowRect.x + rowRect.width - 12.0f - scSz.x, rowRect.y + (rowRect.height - scSz.y) * 0.5f },
+                           18.0f, 1.0f, won ? GOLD : Fade(WHITE, 0.85f));
+            } else {
+                DrawTextEx(font, fallback,
+                           { rowRect.x + 12.0f, rowRect.y + (rowRect.height - 14.0f) * 0.5f },
+                           14.0f, 1.0f, Fade(WHITE, 0.45f));
+            }
+        };
+
+        float topY = rect.y + padY - 5.0f;
+        float botY = topY + rowH + gap;
+
+        if (fix) {
+            bool homeWon = fix->played && (fix->homeGoals > fix->awayGoals);
+            bool awayWon = fix->played && (fix->awayGoals > fix->homeGoals);
+            drawTeamLine(topY, fix->homeCode, placeholderTop, fix->homeGoals, fix->played, homeWon);
+            drawTeamLine(botY, fix->awayCode, placeholderBottom, fix->awayGoals, fix->played, awayWon);
+        } else {
+            drawTeamLine(topY, "", placeholderTop, 0, false, false);
+            drawTeamLine(botY, "", placeholderBottom, 0, false, false);
+        }
+
+        const char* status = isUserNext ? "YOUR MATCH" : (fix && fix->played ? "FULL TIME" : "UPCOMING");
+        Vector2 stSz = MeasureTextEx(font, status, 15.0f, 1.0f);
+        DrawTextEx(font, status,
+                   { rect.x + (rect.width - stSz.x) * 0.5f, rect.y + rect.height - stSz.y - 15.0f },
+                   15.0f, 1.0f, isUserNext ? GOLD : WHITE);
+    }
+
+    void drawBracketView(const GameAssets& assets, const Tournament& tour, int vWidth) const {
+        Font font = assets.getFont();
+        float centerX = vWidth * 0.5f;
+
+        DrawTextEx(font, "QUARTERFINALS", { 75.0f, 162.0f }, 16.0f, 1.5f, GOLD);
+        DrawTextEx(font, "SEMIFINAL 1",   { 340.0f, 258.0f }, 16.0f, 1.5f, GOLD);
+        DrawTextEx(font, "FINAL",         { centerX - 28.0f, 245.0f }, 18.0f, 1.5f, GOLD);
+        DrawTextEx(font, "SEMIFINAL 2",   { 835.0f, 258.0f }, 16.0f, 1.5f, GOLD);
+        DrawTextEx(font, "QUARTERFINALS", { 1070.0f, 162.0f }, 16.0f, 1.5f, GOLD);
+
+        const auto& qfs = tour.getQuarterFinals();
+        const auto& sfs = tour.getSemiFinals();
+        const Fixture* fin = (tour.getFinalMatch().homeCode.empty()) ? nullptr : &tour.getFinalMatch();
+
+        auto getPtr = [](const std::vector<Fixture>& v, size_t idx) -> const Fixture* {
+            return (idx < v.size()) ? &v[idx] : nullptr;
+        };
+
+        Rectangle qf1 = {35.0f, 190.0f, 215.0f, 165.0f};
+        Rectangle qf3 = {35.0f, 420.0f, 215.0f, 165.0f};
+        Rectangle sf1 = {centerX - 370.0f, 307.5f, 215.0f, 165.0f};
+
+        Rectangle fnl = { centerX - 130.0f, 305.0f, 260.0f, 165.0f };
+
+        Rectangle sf2 = {centerX + 155.0f, 307.5f, 215.0f, 165.0f};
+        Rectangle qf2 = {1030.0f, 190.0f, 215.0f, 165.0f};
+        Rectangle qf4 = {1030.0f, 420.0f, 215.0f, 165.0f};
+
+        Color qfCol = (tour.getStage() > TournamentStage::QuarterFinals) ? Fade(GOLD, 0.85f) : Fade(GOLD, 0.55f);
+        Color sfCol = (tour.getStage() == TournamentStage::Final) ? Fade(GOLD, 0.85f) : Fade(GOLD, 0.55f);
+
+        // Lewa strona (QF1 + QF2 -> SF1 -> FINAL)
+        DrawLineEx({ 245.0f, 272.0f }, { 265.0f, 272.0f }, 2.0f, qfCol);
+        DrawLineEx({ 245.0f, 505.0f }, { 265.0f, 505.0f }, 2.0f, qfCol);
+        DrawLineEx({ 265.0f, 272.0f }, { 265.0f, 505.0f }, 2.0f, qfCol);
+        DrawLineEx({ 265.0f, 388.0f }, { 285.0f, 388.0f }, 2.0f, qfCol);
+        DrawLineEx({ 490.0f, 388.0f }, { fnl.x, 388.0f },  2.0f, sfCol);
+
+        // Prawa strona (QF3 + QF4 -> SF2 -> FINAL)
+        DrawLineEx({ 1040.0f, 272.0f }, { 1022.0f, 272.0f }, 2.0f, qfCol);
+        DrawLineEx({ 1040.0f, 505.0f }, { 1022.0f, 505.0f }, 2.0f, qfCol);
+        DrawLineEx({ 1022.0f, 272.0f }, { 1022.0f, 505.0f }, 2.0f, qfCol);
+        DrawLineEx({ 1022.0f, 388.0f }, {  995.0f, 388.0f }, 2.0f, qfCol);
+        DrawLineEx({  770.0f, 388.0f }, { fnl.x + fnl.width + 30.0f, 388.0f }, 2.0f, sfCol);
+
+        drawMatchBox(assets, tour, qf1, getPtr(qfs, 0), "WINNER A", "RUNNER-UP B", false);
+        drawMatchBox(assets, tour, qf3, getPtr(qfs, 2), "WINNER C", "RUNNER-UP D", false);
+        drawMatchBox(assets, tour, qf2, getPtr(qfs, 1), "WINNER B", "RUNNER-UP A", false);
+        drawMatchBox(assets, tour, qf4, getPtr(qfs, 3), "WINNER D", "RUNNER-UP C", false);
+
+        drawMatchBox(assets, tour, sf1, getPtr(sfs, 0), "WINNER QF1", "WINNER QF2", false);
+        drawMatchBox(assets, tour, sf2, getPtr(sfs, 1), "WINNER QF3", "WINNER QF4", false);
+        drawMatchBox(assets, tour, fnl, fin,            "WINNER SF1", "WINNER SF2", true);
+
+        Texture2D trophy = assets.getTrophy();
+        DrawTexturePro(trophy,
+            {0.0f, 0.0f, static_cast<float>(trophy.width), static_cast<float>(trophy.height)},
+            {centerX - 100.0f, 105.0f, 200.0f, 200.0f},
+            {0.0f, 0.0f,}, 0.0f, WHITE);
+    }
+
 public:
     void syncToUserGroup(const GameAssets& assets, const Tournament& tour) {
         char g = assets.getPreset(tour.getUserTeamCode()).group;
         if (g >= 'A' && g <= 'D') {
             viewedGroupIdx = g - 'A';
         }
+        showKnockoutBracket = (tour.getStage() != TournamentStage::GroupStage);
     }
 
     HubAction updateAndDraw(const GameAssets& assets, const Tournament& tour, Vector2 virtualMouse, int vWidth = 1280, int vHeight = 720) {
+        float centerX = static_cast<float>(vWidth / 2.0f);
+        Rectangle playBtn;
+        Rectangle formationRect;
+        Rectangle timeRect;
+
         Font font = assets.getFont();
         Texture2D menuBg = assets.getMenuBg();
         DrawTexturePro(menuBg,
@@ -330,21 +475,46 @@ public:
             { 0.0f, 0.0f, static_cast<float>(vWidth), static_cast<float>(vHeight)},
             { 0.0f, 0.0f }, 0.0f, WHITE);
 
-        Rectangle mainPanel = { 55.0f, 110.0f, 700.0f, 405.0f };
-        drawGroupTablePanel(assets, tour, virtualMouse, mainPanel);
+        const auto& userPreset = assets.getPreset(tour.getUserTeamCode());
+        drawFlagFit(userPreset.flagLeftTex, { 80.0f, 32.0f, 92.0f, 62.0f });
+        DrawTextEx(font, "YOUR TEAM:", { 185.0f, 44.0f}, 18.0f, 1.5f, GOLD);
+        std::string userUpper = toUpper(userPreset.name);
+        DrawTextEx(font, userUpper.c_str(), {185.0f, 68.0f}, 24.0f, 1.5f, WHITE);
 
-        Rectangle card = { 800.0f, 110.0f, 400.0f, 230.0f };
-        drawNextMatchCard(assets, tour, card);
+        Texture2D logo = assets.getEuroLogo();
+        DrawTexturePro(logo,
+            { 0.0f, 0.0f, static_cast<float>(logo.width), static_cast<float>(logo.height) },
+            { centerX - 40.0f, 10.0f, 80.0f, 80.0f },
+            {0.0f, 0.0f}, 0.0f, WHITE);
 
-        Rectangle scheduleCard = { 800.0f, 360.0f, 400.0f, 320.0f};
-        drawScheduleCard(assets, tour, scheduleCard);
+        const char* stageTxt = getStageLabel(tour.getStage());
+        Vector2 stSz = MeasureTextEx(font, stageTxt, 18.0f, 1.5f);
+        DrawTextEx(font, stageTxt, { (vWidth - stSz.x) * 0.5f, 92.0f }, 18.0f, 1.5f, WHITE);
 
+        if (!showKnockoutBracket) {
+            Rectangle mainPanel = { 55.0f, 110.0f, 700.0f, 405.0f };
+            drawGroupTablePanel(assets, tour, virtualMouse, mainPanel);
+
+            Rectangle card = { 800.0f, 110.0f, 400.0f, 230.0f };
+            drawNextMatchCard(assets, tour, card);
+
+            Rectangle scheduleCard = { 800.0f, 360.0f, 400.0f, 320.0f};
+            drawScheduleCard(assets, tour, scheduleCard);
+
+            playBtn = { 535.0f, 614.0f, 200.0f, 66.0f };
+            formationRect = { 75.0f, 530.0f, 320.0f, 68.0f };
+            timeRect = { 415.0f, 530.0f, 320.0f, 68.0f };
+        } else {
+            drawBracketView(assets, tour, vWidth);
+            playBtn = { 1000.0f ,614.f ,200.0f, 66.0f};
+            formationRect = { 300.0f, 613.0f, 320.0f, 68.0f };
+            timeRect = { 660.0f, 613.0f, 320.0f, 68.0f };
+        }
         const char* durLabels[] = { "1 MIN", "1.5 MIN", "3 MIN" };
-        drawMiniOptionPill(font, virtualMouse, { 55.0f, 530.0f, 320.0f, 68.0f }, "FORMATION", formationToString(kFormations[formIdx]), formIdx, 4);
-        drawMiniOptionPill(font, virtualMouse, { 415.0f, 530.0f, 320.0f, 68.0f }, "TIME", durLabels[durationOptionIdx], durationOptionIdx, 3);
+        drawMiniOptionPill(font, virtualMouse, formationRect, "FORMATION", formationToString(kFormations[formIdx]), formIdx, 4);
+        drawMiniOptionPill(font, virtualMouse, timeRect, "TIME", durLabels[durationOptionIdx], durationOptionIdx, 3);
 
-        Rectangle backBtn = { 55.0f, 650.0f, 320.0f, 66.0f };
-        Rectangle playBtn = { 415.0f, 650.0f, 320.0f, 66.0f };
+        Rectangle backBtn = { 75.0f, 614.0f, 200.0f, 66.0f };
 
         bool backHover = CheckCollisionPointRec(virtualMouse, backBtn);
         DrawRectangleRounded(backBtn, 0.25f, 10, backHover ? Fade(BLACK, 0.9f) : Fade(BLACK, 0.75f));
@@ -363,6 +533,23 @@ public:
         DrawRectangleRoundedLinesEx(playBtn, 0.25f, 10, 2.5f, GOLD);
         Vector2 playTxt = MeasureTextEx(font, actionLabel, 24.0f, 2.0f);
         DrawTextEx(font, actionLabel, { playBtn.x + (playBtn.width - playTxt.x) * 0.5f, playBtn.y + (playBtn.height - playTxt.y) * 0.5f }, 24.0f, 2.0f, GOLD);
+
+        Rectangle toggleBtn = { 1015.0f, 32.0f, 210.0f, 44.0f };
+        const char* toggleLabel = showKnockoutBracket ? "VIEW GROUPS" : "VIEW BRACKET";
+        bool toggleHover = CheckCollisionPointRec(virtualMouse, toggleBtn);
+
+        DrawRectangleRounded(toggleBtn, 0.3f, 8, toggleHover ? Fade(GOLD, 0.25f) : Fade(BLACK, 0.65f));
+        DrawRectangleRoundedLinesEx(toggleBtn, 0.3f, 8, 1.5f, toggleHover ? GOLD : Fade(WHITE, 0.45f));
+
+        Vector2 tSz = MeasureTextEx(font, toggleLabel, 18.0f, 1.5f);
+        DrawTextEx(font, toggleLabel,
+                   { toggleBtn.x + (toggleBtn.width - tSz.x) * 0.5f,
+                     toggleBtn.y + (toggleBtn.height - tSz.y) * 0.5f },
+                   18.0f, 1.5f, toggleHover ? GOLD : WHITE);
+
+        if (toggleHover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            showKnockoutBracket = !showKnockoutBracket;
+        }
 
         if (backHover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return HubAction::BackToMenu;
         if ((playHover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || IsKeyPressed(KEY_ENTER)) {
