@@ -235,14 +235,6 @@ private:
         return false;
     }
 
-    void startPenaltyShootout() {
-        phase = MatchPhase::PenaltyShootout;
-        penalties = PenaltyShootoutState{};
-        penalties.shooterSide = Side::Left;
-        penalties.subPhase = PenaltySubPhase::Prepare;
-        setupPenaltyKickPositions();
-    }
-
     void updatePenaltyShootout(float dt, Vector2 virtualMouse) {
         if (penalties.subPhase == PenaltySubPhase::Prepare) {
             setupPenaltyKickPositions();
@@ -364,6 +356,14 @@ public:
     Match(Team left, Team right, MatchRules rules)
         : leftTeam(std::move(left)), rightTeam(std::move(right)), rules(rules) {
         resetPositions();
+    }
+
+    void startPenaltyShootout() {
+        phase = MatchPhase::PenaltyShootout;
+        penalties = PenaltyShootoutState{};
+        penalties.shooterSide = Side::Left;
+        penalties.subPhase = PenaltySubPhase::Prepare;
+        setupPenaltyKickPositions();
     }
 
     void update(float dt, Vector2 virtualMouse) {

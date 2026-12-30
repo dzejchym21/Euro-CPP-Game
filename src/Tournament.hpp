@@ -24,6 +24,8 @@ struct Fixture {
     std::string awayCode;
     int homeGoals = 0;
     int awayGoals = 0;
+    int homePenalties = 0;
+    int awayPenalties = 0;
     bool played = false;
     bool decidedByPenalties = false;
     int matchday = 1;
@@ -36,6 +38,9 @@ struct Fixture {
         if (!played) return "";
         if (homeGoals > awayGoals) return homeCode;
         if (homeGoals < awayGoals) return awayCode;
+        if (decidedByPenalties) {
+            return (homePenalties > awayPenalties) ? homeCode : awayCode;
+        }
         return homeCode;
     }
 };
@@ -66,16 +71,16 @@ struct Group {
         const std::string& t3 = standings[3].teamCode;
 
         // Matchday 1
-        fixtures.push_back(Fixture{ t0, t1, 0, 0, false, false, 1});
-        fixtures.push_back(Fixture{ t2, t3, 0, 0, false, false, 1});
+        fixtures.push_back(Fixture{ t0, t1, 0, 0, 0, 0, false, false, 1});
+        fixtures.push_back(Fixture{ t2, t3, 0, 0, 0, 0, false, false, 1});
 
         // Matchday 2
-        fixtures.push_back(Fixture{ t2, t0, 0, 0, false, false, 2});
-        fixtures.push_back(Fixture{ t3, t1, 0, 0, false, false, 2});
+        fixtures.push_back(Fixture{ t2, t0, 0, 0, 0, 0, false, false, 2});
+        fixtures.push_back(Fixture{ t3, t1, 0, 0, 0, 0, false, false, 2});
 
         // Matchday3
-        fixtures.push_back(Fixture{ t0, t3, 0, 0, false, false, 3});
-        fixtures.push_back(Fixture{ t1, t2, 0, 0, false, false, 3});
+        fixtures.push_back(Fixture{ t0, t3, 0, 0, 0, 0, false, false, 3});
+        fixtures.push_back(Fixture{ t1, t2, 0, 0, 0, 0, false, false, 3});
     }
 
     void recalculateStandings() {
@@ -154,10 +159,10 @@ private:
         auto [d1, d2] = groups['D'].getAdvancingTeams();
 
         quarterFinals = {
-            Fixture{ a1, b2, 0, 0, false, false, 4 },
-            Fixture{ b1, a2, 0, 0, false, false, 4 },
-            Fixture{ c1, d2, 0, 0, false, false, 4 },
-            Fixture{ d1, c2, 0, 0, false, false, 4 }
+            Fixture{ a1, b2, 0, 0, 0, 0, false, false, 4 },
+            Fixture{ b1, a2, 0, 0, 0, 0, false, false, 4 },
+            Fixture{ c1, d2, 0, 0, 0, 0, false, false, 4 },
+            Fixture{ d1, c2, 0, 0, 0, 0, false, false, 4 }
         };
 
         bool qualified = false;
@@ -176,8 +181,8 @@ private:
 
     void advanceFromQuarterFinals() {
         semiFinals = {
-            Fixture{ quarterFinals[0].getWinnerCode(), quarterFinals[2].getWinnerCode(), 0, 0, false, false, 5 },
-            Fixture{ quarterFinals[1].getWinnerCode(), quarterFinals[3].getWinnerCode(), 0, 0, false, false, 5 },
+            Fixture{ quarterFinals[0].getWinnerCode(), quarterFinals[2].getWinnerCode(), 0, 0, 0, 0, false, false, 5 },
+            Fixture{ quarterFinals[1].getWinnerCode(), quarterFinals[3].getWinnerCode(), 0, 0, 0, 0, false, false, 5 },
         };
 
         bool inSemi = false;
@@ -190,7 +195,7 @@ private:
     }
 
     void advanceFromSemiFinals() {
-        finalMatch = { semiFinals[0].getWinnerCode(), semiFinals[1].getWinnerCode(), 0, 0, false, false, 6 };
+        finalMatch = { semiFinals[0].getWinnerCode(), semiFinals[1].getWinnerCode(), 0, 0, 0, 0, false, false, 6 };
         if (!finalMatch.involves(userTeamCode)) userEliminated = true;
         stage = TournamentStage::Final;
     }
@@ -309,7 +314,7 @@ public:
         return Match(std::move(leftTeam), std::move(rightTeam), rules);
     }
 
-    void recordUserMatchResult(int homeGoals, int awayGoals, const GameAssets& assets) {
+    void recordUserMatchResult(int homeGoals, int awayGoals, const GameAssets& assets, bool pen = false, int homePens = 0, int awayPens = 0) {
         if (stage == TournamentStage::GroupStage) {
             for (auto& [id, grp] : groups) {
                 for (auto& f : grp.fixtures) {
@@ -337,6 +342,11 @@ public:
                     if (qf.involves(userTeamCode)) {
                         qf.homeGoals = homeGoals;
                         qf.awayGoals = awayGoals;
+                        if (pen) {
+                            qf.homePenalties = homePens;
+                            qf.awayPenalties = awayPens;
+                            qf.decidedByPenalties = true;
+                        }
                         qf.played = true;
                     } else {
                         simulateFixture(qf, assets, false);
@@ -350,6 +360,11 @@ public:
                     if (sf.involves(userTeamCode)) {
                         sf.homeGoals = homeGoals;
                         sf.awayGoals = awayGoals;
+                        if (pen) {
+                            sf.homePenalties = homePens;
+                            sf.awayPenalties = awayPens;
+                            sf.decidedByPenalties = true;
+                        }
                         sf.played = true;
                     } else {
                         simulateFixture(sf, assets, false);
@@ -360,6 +375,11 @@ public:
         } else if (stage == TournamentStage::Final) {
             finalMatch.homeGoals = homeGoals;
             finalMatch.awayGoals = awayGoals;
+            if (pen) {
+                finalMatch.homePenalties = homePens;
+                finalMatch.awayPenalties = awayPens;
+                finalMatch.decidedByPenalties = true;
+            }
             finalMatch.played = true;
             championCode = finalMatch.getWinnerCode();
             stage = TournamentStage::Completed;

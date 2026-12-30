@@ -334,16 +334,12 @@ private:
             DrawRectangleRounded(rect, 0.14f, 8, Fade(BLACK, 0.72f));
         }
 
-        if (isUserNext) {
-            DrawRectangleRoundedLinesEx(rect, 0.14f, 8, 2.5f, GOLD);
-        }
-
         float padX = 25.0f;
         float padY = 35.0f;
         float gap = 10.0f;
         float rowH = (rect.height - padY * 2.0f - gap) * 0.5f;
 
-        auto drawTeamLine = [&](float rowY, const std::string& code, const char* fallback, int goals, bool played, bool won) {
+        auto drawTeamLine = [&](float rowY, const std::string& code, const char* fallback, bool isPens, int goals, int pens, bool played, bool won) {
             Rectangle rowRect = { rect.x + padX, rowY, rect.width - padX * 2.0f, rowH };
             Color rowBg = won ? Color{ 50, 74, 53, 210 } : Fade(BLACK, 0.65f);
             Color rowBorder = won ? Color{ 94, 148, 94, 255 } : Fade(GOLD, 0.35f);
@@ -360,7 +356,7 @@ private:
                            { rowRect.x + 46.0f, rowRect.y + (rowRect.height - 16.0f) * 0.5f },
                            16.0f, 1.2f, won ? GOLD : WHITE);
 
-                const char* scoreTxt = played ? TextFormat("%d", goals) : "-";
+                const char* scoreTxt = played ? (!isPens ? TextFormat("%d", goals) : TextFormat("%d (%d)", goals, pens)) : "-";
                 Vector2 scSz = MeasureTextEx(font, scoreTxt, 18.0f, 1.0f);
                 DrawTextEx(font, scoreTxt,
                            { rowRect.x + rowRect.width - 12.0f - scSz.x, rowRect.y + (rowRect.height - scSz.y) * 0.5f },
@@ -376,13 +372,15 @@ private:
         float botY = topY + rowH + gap;
 
         if (fix) {
-            bool homeWon = fix->played && (fix->homeGoals > fix->awayGoals);
-            bool awayWon = fix->played && (fix->awayGoals > fix->homeGoals);
-            drawTeamLine(topY, fix->homeCode, placeholderTop, fix->homeGoals, fix->played, homeWon);
-            drawTeamLine(botY, fix->awayCode, placeholderBottom, fix->awayGoals, fix->played, awayWon);
+            bool homeWon = fix->played && (fix->homeGoals > fix->awayGoals ||
+                           (fix->homeGoals == fix->awayGoals && fix->decidedByPenalties && fix->homePenalties > fix->awayPenalties));
+            bool awayWon = fix->played && (fix->awayGoals > fix->homeGoals ||
+                           (fix->homeGoals == fix->awayGoals && fix->decidedByPenalties && fix->awayPenalties > fix->homePenalties));
+            drawTeamLine(topY, fix->homeCode, placeholderTop, fix->decidedByPenalties, fix->homeGoals, fix->homePenalties, fix->played, homeWon);
+            drawTeamLine(botY, fix->awayCode, placeholderBottom, fix->decidedByPenalties, fix->awayGoals, fix->awayPenalties, fix->played, awayWon);
         } else {
-            drawTeamLine(topY, "", placeholderTop, 0, false, false);
-            drawTeamLine(botY, "", placeholderBottom, 0, false, false);
+            drawTeamLine(topY, "", placeholderTop, false, 0, 0, false, false);
+            drawTeamLine(botY, "", placeholderBottom, false, 0, 0, false, false);
         }
 
         const char* status = isUserNext ? "YOUR MATCH" : (fix && fix->played ? "FULL TIME" : "UPCOMING");
@@ -421,7 +419,7 @@ private:
         Rectangle qf4 = {1030.0f, 420.0f, 215.0f, 165.0f};
 
         Color qfCol = (tour.getStage() > TournamentStage::QuarterFinals) ? Fade(GOLD, 0.85f) : Fade(GOLD, 0.55f);
-        Color sfCol = (tour.getStage() == TournamentStage::Final) ? Fade(GOLD, 0.85f) : Fade(GOLD, 0.55f);
+        Color sfCol = (tour.getStage() > TournamentStage::Final) ? Fade(GOLD, 0.85f) : Fade(GOLD, 0.55f);
 
         // Lewa strona (QF1 + QF2 -> SF1 -> FINAL)
         DrawLineEx({ 245.0f, 272.0f }, { 265.0f, 272.0f }, 2.0f, qfCol);

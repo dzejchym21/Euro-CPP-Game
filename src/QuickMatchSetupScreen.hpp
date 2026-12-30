@@ -223,12 +223,27 @@ public:
         return SetupAction::None;
     }
 
-    Match buildMatch(const GameAssets& assets) const {
+    Match buildMatch(const GameAssets& assets, bool isRandom=false) const {
         const auto& codes = assets.getTeamCodes();
-        Team leftTeam  = assets.createTeam(codes[leftTeamIdx], Side::Left, kFormations[leftFormIdx]);
-        Team rightTeam = assets.createTeam(codes[rightTeamIdx], Side::Right, kFormations[rightFormIdx]);
+        int maxIdx = static_cast<int>(codes.size() - 1);
 
-        constexpr std::array<int, 3> kDurations = { 1, 90, 180 };
+        int lIdx = leftTeamIdx;
+        int rIdx = rightTeamIdx;
+
+        if (isRandom && codes.size() >= 2) {
+            lIdx = GetRandomValue(0, maxIdx);
+            rIdx = GetRandomValue(0, maxIdx);
+            while (rIdx == lIdx) {
+                rIdx = GetRandomValue(0, maxIdx);
+            }
+        }
+
+        Team leftTeam  = !isRandom ? assets.createTeam(codes[lIdx], Side::Left, kFormations[leftFormIdx])
+            : assets.createTeam(codes[lIdx], Side::Left);
+        Team rightTeam = !isRandom ? assets.createTeam(codes[rIdx], Side::Right, kFormations[rightFormIdx])
+            : assets.createTeam(codes[rIdx], Side::Right);
+
+        constexpr std::array<int, 3> kDurations = { 60, 90, 180 };
         PlayerControl rightCtrl = (aiOptionIdx == 4) ? PlayerControl::Human : PlayerControl::AI;
 
         AiDifficulty diff = AiDifficulty::Hard;

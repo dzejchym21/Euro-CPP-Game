@@ -11,6 +11,7 @@
 
 enum class GameState {
     QuickMatchSetup,
+    Penalties,
     TournamentSelect,
     TournamentHub,
     Playing,
@@ -61,7 +62,13 @@ int main() {
         BeginTextureMode(target);
         ClearBackground(BLACK);
 
-        if (state == GameState::QuickMatchSetup) {
+        if (state == GameState::Penalties) {
+            inTournamentMatch = false;
+            currentMatch.emplace(setupScreen.buildMatch(assets, true));
+            currentMatch->startPenaltyShootout();
+            renderer.reset();
+            state = GameState::Playing;
+        } else if (state == GameState::QuickMatchSetup) {
             SetupAction action = setupScreen.updateAndDraw(assets, virtualMouse, virtualWidth, virtualHeight);
 
             if (action == SetupAction::StartMatch) {
@@ -114,7 +121,10 @@ int main() {
                         tournament.recordUserMatchResult(
                             currentMatch->getScoreLeft(),
                             currentMatch->getScoreRight(),
-                            assets
+                            assets,
+                            currentMatch->hasPenalties(),
+                            currentMatch->getPenalties().scoreLeft,
+                            currentMatch->getPenalties().scoreRight
                         );
                         tourHub.syncToUserGroup(assets, tournament);
                         state = GameState::TournamentHub;
