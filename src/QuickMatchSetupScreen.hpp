@@ -228,7 +228,7 @@ public:
         Team leftTeam  = assets.createTeam(codes[leftTeamIdx], Side::Left, kFormations[leftFormIdx]);
         Team rightTeam = assets.createTeam(codes[rightTeamIdx], Side::Right, kFormations[rightFormIdx]);
 
-        constexpr std::array<int, 3> kDurations = { 60, 90, 180 };
+        constexpr std::array<int, 3> kDurations = { 1, 90, 180 };
         PlayerControl rightCtrl = (aiOptionIdx == 4) ? PlayerControl::Human : PlayerControl::AI;
 
         AiDifficulty diff = AiDifficulty::Hard;

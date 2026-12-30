@@ -166,6 +166,58 @@ private:
         }
     }
 
+    void drawPenaltyHud(const Match& match) const {
+        if (match.getPhase() != MatchPhase::PenaltyShootout) return;
+
+        const auto& ps = match.getPenalties();
+        float centerX = virtualWidth * 0.5f;
+
+        float barW = 420.0f;
+        float barH = 44.0f;
+        float barX = 120.0f;
+        float barY = 82.0f;
+        DrawRectangleRounded({ barX, barY, barW, barH }, 0.35f, 8, Fade(BLACK, 0.72f));
+        DrawRectangleRoundedLinesEx({ barX, barY, barW, barH }, 0.35f, 8, 1.5f, Fade(GOLD, 0.55f));
+
+        auto drawDots = [&](float startX, const std::vector<PenaltyResult>& kicks) {
+            const float r = 8.0f;
+            const float step = 22.0f;
+            for (int i = 0; i < 5; ++i) {
+                Vector2 pos = { startX + i * step, barY + barH * 0.5f };
+                if (i < static_cast<int>(kicks.size())) {
+                    Color col = (kicks[i] == PenaltyResult::Scored)
+                        ? Color{ 50, 220, 90, 255 }
+                        : Color{ 230, 60, 60, 255 };
+                    DrawCircleV(pos, r, col);
+                    DrawCircleLines(static_cast<int>(pos.x), static_cast<int>(pos.y), r, BLACK);
+                } else {
+                    DrawCircleV(pos, r, Fade(WHITE, 0.15f));
+                    DrawCircleLines(static_cast<int>(pos.x), static_cast<int>(pos.y), r, Fade(WHITE, 0.55f));
+                }
+            }
+        };
+
+        drawDots(barX + 34.0f, ps.leftKicks);
+
+        const char* penScore = TextFormat("%d : %d", ps.scoreLeft, ps.scoreRight);
+        Vector2 scSz = MeasureTextEx(font, penScore, 24.0f, 1.5f);
+        DrawTextEx(font, penScore, { barX + (barW - scSz.x) * 0.5f, barY + (barH - scSz.y) * 0.5f }, 24.0f, 1.5f, GOLD);
+
+        drawDots(barX + barW - 122.0f, ps.rightKicks);
+
+        if (ps.subPhase == PenaltySubPhase::Aiming) {
+            const char* hint = (ps.shooterSide == Side::Left) ? "YOUR SHOT!" : "SAVE THE SHOT!";
+            Vector2 hSz = MeasureTextEx(font, hint, 28.0f, 2.0f);
+            DrawTextEx(font, hint, { centerX - hSz.x * 0.5f, 92.0f }, 28.0f, 2.0f, GOLD);
+        } else if (ps.subPhase == PenaltySubPhase::ResultPause) {
+            const char* resTxt = ps.lastKickScored ? "GOAL!" : "MISS!";
+            Color resCol = ps.lastKickScored ? Color{ 80, 240, 110, 255 } : Color{ 240, 80, 80, 255 };
+            Vector2 rSz = MeasureTextEx(font, resTxt, 44.0f, 2.5f);
+            DrawTextEx(font, resTxt, { centerX - rSz.x * 0.5f + 2.0f, virtualHeight * 0.5f - 20.0f + 2.0f }, 44.0f, 2.5f, Fade(BLACK, 0.7f));
+            DrawTextEx(font, resTxt, { centerX - rSz.x * 0.5f, virtualHeight * 0.5f - 20.0f }, 44.0f, 2.5f, resCol);
+        }
+    }
+
     void drawEndOverlay(const Match& match) const {
         if (match.getPhase() != MatchPhase::Finished) return;
 
@@ -218,7 +270,9 @@ private:
             float boardCenterX = boardX + topW * 0.5f;
             float letterSpacing = 2.0f;
 
-            const char* statusText = (match.getDisplayMatchSeconds() > 90 * 60) ? "EXTRA TIME" : "FULL TIME";
+            const char* statusText = match.hasPenalties()
+                ? "PENALTIES"
+                : ((match.getDisplayMatchSeconds() > 90 * 60) ? "EXTRA TIME" : "FULL TIME");
             float statusFontSize = 22.0f;
             float statusWidth = MeasureTextEx(font, statusText, statusFontSize, letterSpacing).x;
             float statusX = boardCenterX - statusWidth * 0.5f;
@@ -246,6 +300,10 @@ private:
             }
 
             const char* scoreText = TextFormat("%d : %d", match.getScoreLeft(), match.getScoreRight());
+            if (match.hasPenalties()) {
+                const auto& ps = match.getPenalties();
+                scoreText = TextFormat("(%d) %d : %d (%d)", ps.scoreLeft, match.getScoreLeft(), match.getScoreRight(), ps.scoreRight);
+            }
             float scoreFontSize = 38.0f;
             float scoreWidth = MeasureTextEx(font, scoreText, scoreFontSize, letterSpacing).x;
             float scoreX = boardCenterX - scoreWidth * 0.5f;
@@ -387,6 +445,7 @@ public:
         DrawTexturePro(goalTex, rightSrc, rightDst, { 0.0f, 0.0f }, 0.0f, WHITE);
 
         drawScoreboard(match);
+        drawPenaltyHud(match);
         drawGoalBanner(match);
         drawEndOverlay(match);
     }

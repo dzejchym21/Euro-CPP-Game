@@ -449,7 +449,7 @@ private:
         Texture2D trophy = assets.getTrophy();
         DrawTexturePro(trophy,
             {0.0f, 0.0f, static_cast<float>(trophy.width), static_cast<float>(trophy.height)},
-            {centerX - 100.0f, 105.0f, 200.0f, 200.0f},
+            {centerX - 80.0f, 105.0f, 160.0f, 160.0f},
             {0.0f, 0.0f,}, 0.0f, WHITE);
     }
 

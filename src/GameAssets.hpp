@@ -37,11 +37,16 @@ private:
     ScoreboardTextures scoreboards{};
     Font mainFont{};
 
-    static Texture2D loadTextureFiltered(const std::string& path) {
+    static Texture2D loadTextureFiltered(const std::string& path, bool useMipmaps = true) {
         if (!FileExists(path.c_str())) return Texture2D{};
         Texture2D tex = LoadTexture(path.c_str());
         if (tex.id > 0) {
-            SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+            if (useMipmaps) {
+                GenTextureMipmaps(&tex);
+                SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
+            } else {
+                SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+            }
         }
         return tex;
     }
@@ -51,15 +56,15 @@ public:
         mainFont = LoadFontEx("assets/fonts/Qatar2022-Bold.otf", 64, nullptr, 0);
         SetTextureFilter(mainFont.texture, TEXTURE_FILTER_BILINEAR);
 
-        stadiumTex  = loadTextureFiltered("assets/stadium.png");
-        pitchTex    = loadTextureFiltered("assets/pitch.png");
+        stadiumTex  = loadTextureFiltered("assets/stadium.png", false);
+        pitchTex    = loadTextureFiltered("assets/pitch.png", false);
         ballTex     = loadTextureFiltered("assets/pucks/ball.png");
         goalTex     = loadTextureFiltered("assets/goal.png");
-        menuBgTex   = loadTextureFiltered("assets/menu_bg.png");
-        groupBgTex = loadTextureFiltered("assets/groups_bg1.png");
+        menuBgTex   = loadTextureFiltered("assets/menu_bg.png", false);
+        groupBgTex = loadTextureFiltered("assets/groups_bg.png");
         euroLogoTex = loadTextureFiltered("assets/logo.png");
         trophyTex = loadTextureFiltered("assets/trophy.png");
-        finalBgTex = loadTextureFiltered("assets/finalBg.png");
+        finalBgTex = loadTextureFiltered("assets/groups_bg1.png");
 
         scoreboards = ScoreboardTextures{
             .matchHud    = loadTextureFiltered("assets/scoreboard/matchScore.png"),
