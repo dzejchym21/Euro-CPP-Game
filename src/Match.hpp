@@ -187,7 +187,7 @@ private:
     void setupPenaltyKickPositions() {
         auto bounds = pitch.getBounds();
         float centerY = bounds.y + bounds.height * 0.5f;
-        float penaltySpotX = bounds.x + bounds.width - 200.0f;
+        float penaltySpotX = bounds.x + bounds.width - 230.0f;
         float goalLineX = bounds.x + bounds.width - 28.0f;
 
         ball.reset({ penaltySpotX, centerY });
@@ -199,7 +199,7 @@ private:
         auto kPucks = keeperTeam.getPucks();
 
         if (!sPucks.empty()) {
-            sPucks[0].setPosition({ penaltySpotX - 100.0f, centerY });
+            sPucks[0].setPosition({ penaltySpotX - 110.0f, centerY });
             sPucks[0].setVelocity({ 0.0f, 0.0f });
         }
         if (!kPucks.empty()) {
@@ -244,12 +244,12 @@ private:
         }
 
         if (penalties.subPhase == PenaltySubPhase::Aiming) {
-        PlayerControl shooterCtrl = (penalties.shooterSide == Side::Left) ? rules.leftControl : rules.rightControl;
-        Team& shooterTeam = (penalties.shooterSide == Side::Left) ? leftTeam : rightTeam;
-        Team& keeperTeam  = (penalties.shooterSide == Side::Left) ? rightTeam : leftTeam;
+            PlayerControl shooterCtrl = (penalties.shooterSide == Side::Left) ? rules.leftControl : rules.rightControl;
+            Team& shooterTeam = (penalties.shooterSide == Side::Left) ? leftTeam : rightTeam;
+            Team& keeperTeam  = (penalties.shooterSide == Side::Left) ? rightTeam : leftTeam;
 
-        auto sPucks = shooterTeam.getPucks();
-        auto kPucks = keeperTeam.getPucks();
+            auto sPucks = shooterTeam.getPucks();
+            auto kPucks = keeperTeam.getPucks();
 
             if (shooterCtrl == PlayerControl::Human) {
                 if (aim.update(sPucks, penalties.shooterSide, true, virtualMouse)) {
@@ -295,7 +295,28 @@ private:
         }
 
         if (penalties.subPhase == PenaltySubPhase::ShotInPlay) {
-            updatePhysics(dt);
+            Team& shooterTeam = (penalties.shooterSide == Side::Left) ? leftTeam : rightTeam;
+            Team& keeperTeam  = (penalties.shooterSide == Side::Left) ? rightTeam : leftTeam;
+            auto sPucks = shooterTeam.getPucks();
+            auto kPucks = keeperTeam.getPucks();
+
+            if (!sPucks.empty()) {
+                updateMovement(sPucks[0], dt);
+                pitch.handleCollision(sPucks[0], false);
+                resolveCollision(sPucks[0], ball);
+            }
+            if (!kPucks.empty()) {
+                updateMovement(kPucks[0], dt);
+                pitch.handleCollision(kPucks[0], false);
+                resolveCollision(kPucks[0], ball);
+            }
+            if (!sPucks.empty() && !kPucks.empty()) {
+                resolveCollision(sPucks[0], kPucks[0]);
+            }
+
+            updateMovement(ball, dt);
+            pitch.handleCollision(ball, true);
+
             penalties.timer += dt;
 
             GoalResult g = pitch.checkGoal(ball);

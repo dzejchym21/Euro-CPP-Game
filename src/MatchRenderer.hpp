@@ -266,6 +266,7 @@ private:
             Color goldColor   = Fade(GOLD, textAlpha);
             Color whiteColor  = Fade(WHITE, textAlpha);
             Color shadowColor = Fade(BLACK, textAlpha * 0.7f);
+            Color penColor = Fade(WHITE, 0.9f);
 
             float boardCenterX = boardX + topW * 0.5f;
             float letterSpacing = 2.0f;
@@ -300,10 +301,6 @@ private:
             }
 
             const char* scoreText = TextFormat("%d : %d", match.getScoreLeft(), match.getScoreRight());
-            if (match.hasPenalties()) {
-                const auto& ps = match.getPenalties();
-                scoreText = TextFormat("(%d) %d : %d (%d)", ps.scoreLeft, match.getScoreLeft(), match.getScoreRight(), ps.scoreRight);
-            }
             float scoreFontSize = 38.0f;
             float scoreWidth = MeasureTextEx(font, scoreText, scoreFontSize, letterSpacing).x;
             float scoreX = boardCenterX - scoreWidth * 0.5f;
@@ -312,19 +309,47 @@ private:
             DrawTextEx(font, scoreText, { scoreX + 2.0f, scoreY + 2.0f }, scoreFontSize, letterSpacing, shadowColor);
             DrawTextEx(font, scoreText, { scoreX, scoreY }, scoreFontSize, letterSpacing, whiteColor);
 
+            float leftEdge = scoreX;
+            float rightEdge = scoreX + scoreWidth;
+
+            if (match.hasPenalties()) {
+                const auto& ps = match.getPenalties();
+                float penFontSize = 24.0f;
+                float penY = scoreY + 8.0f;
+                float penGap = 10.0f;
+
+                const char* leftPenTxt = TextFormat("(%d)", ps.scoreLeft);
+                const char* rightPenTxt = TextFormat("(%d)", ps.scoreRight);
+
+                float leftPenW = MeasureTextEx(font, leftPenTxt, penFontSize, letterSpacing).x;
+                float rightPenW = MeasureTextEx(font, rightPenTxt, penFontSize, letterSpacing).x;
+
+                float leftPenX = scoreX - penGap - leftPenW;
+                float rightPenX = scoreX + scoreWidth + penGap;
+
+                DrawTextEx(font, leftPenTxt, { leftPenX + 2.0f, penY + 2.0f }, penFontSize, letterSpacing, shadowColor);
+                DrawTextEx(font, leftPenTxt, { leftPenX, penY }, penFontSize, letterSpacing, penColor);
+
+                DrawTextEx(font, rightPenTxt, { rightPenX + 2.0f, penY + 2.0f }, penFontSize, letterSpacing, shadowColor);
+                DrawTextEx(font, rightPenTxt, { rightPenX, penY }, penFontSize, letterSpacing, penColor);
+
+                leftEdge  = leftPenX;
+                rightEdge = rightPenX + rightPenW;
+            }
+
             std::string leftName = toUpper(match.getLeftTeam().getName());
             std::string rightName = toUpper(match.getRightTeam().getName());
             float teamFontSize = 30.0f;
             float leftNameWidth = MeasureTextEx(font, leftName.c_str(), teamFontSize, letterSpacing).x;
 
             float teamY = boardY + 60.0f;
-            float scoreGap = 40.0f;
+            float scoreGap = 32.0f;
 
-            float leftX = scoreX - scoreGap - leftNameWidth;
+            float leftX = leftEdge - scoreGap - leftNameWidth;
             DrawTextEx(font, leftName.c_str(), { leftX + 2.0f, teamY + 2.0f }, teamFontSize, letterSpacing, shadowColor);
             DrawTextEx(font, leftName.c_str(), { leftX, teamY }, teamFontSize, letterSpacing, whiteColor);
 
-            float rightX = scoreX + scoreWidth + scoreGap;
+            float rightX = rightEdge + scoreGap;
             DrawTextEx(font, rightName.c_str(), { rightX + 2.0f, teamY + 2.0f }, teamFontSize, letterSpacing, shadowColor);
             DrawTextEx(font, rightName.c_str(), { rightX, teamY }, teamFontSize, letterSpacing, whiteColor);
         }
@@ -342,7 +367,7 @@ private:
                 float fW = leftFlag.width * flagScale;
                 float fH = leftFlag.height * flagScale;
                 Rectangle srcL = { 0.0f, 0.0f, static_cast<float>(leftFlag.width), static_cast<float>(leftFlag.height) };
-                Rectangle dstL = { boardX + 170.0f, boardY + topH - 15.0f, fW * popScale, fH * popScale };
+                Rectangle dstL = { boardX + 140.0f, boardY + topH - 15.0f, fW * popScale, fH * popScale };
                 Vector2 originL = { (fW - 10.0f) * popScale, (fH - 10.0f) * popScale };
                 DrawTexturePro(leftFlag, srcL, dstL, originL, -swingAngle + windAngle, WHITE);
             }
@@ -352,7 +377,7 @@ private:
                 float fW = rightFlag.width * flagScale;
                 float fH = rightFlag.height * flagScale;
                 Rectangle srcP = { 0.0f, 0.0f, static_cast<float>(rightFlag.width), static_cast<float>(rightFlag.height) };
-                Rectangle dstP = { boardX + topW - 150.0f, boardY + topH - 15.0f, fW * popScale, fH * popScale };
+                Rectangle dstP = { boardX + topW - 110.0f, boardY + topH - 15.0f, fW * popScale, fH * popScale };
                 Vector2 originP = { 10.0f * popScale, (fH - 10.0f) * popScale };
                 DrawTexturePro(rightFlag, srcP, dstP, originP, swingAngle + windAngle, WHITE);
             }
