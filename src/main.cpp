@@ -40,7 +40,7 @@ int main() {
     TournamentSelectScreen tourSelectScreen;
     TournamentHubScreen tourHub;
 
-    GameState state = GameState::Penalties;
+    GameState state = GameState::TournamentSelect;
     std::optional<Match> currentMatch;
     bool inTournamentMatch = false;
 

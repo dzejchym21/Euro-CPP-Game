@@ -96,10 +96,6 @@ private:
     std::chrono::duration<float> elapsedTime{0.0f};
     float stateTimer = 0.0f;
 
-    bool isAnyObjectMoving() const {
-        return ball.isMoving() || leftTeam.isAnyPuckMoving() || rightTeam.isAnyPuckMoving();
-    }
-
     float getEffectiveSkill(const Team& team) const {
         float diffBase = 0.65f;
         if (rules.aiDifficulty == AiDifficulty::Easy) diffBase = 0.30f;
@@ -377,6 +373,10 @@ public:
     Match(Team left, Team right, MatchRules rules)
         : leftTeam(std::move(left)), rightTeam(std::move(right)), rules(rules) {
         resetPositions();
+    }
+
+    bool isAnyObjectMoving() const {
+        return ball.isMoving() || leftTeam.isAnyPuckMoving() || rightTeam.isAnyPuckMoving();
     }
 
     void startPenaltyShootout() {

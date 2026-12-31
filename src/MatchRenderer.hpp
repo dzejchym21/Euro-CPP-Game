@@ -398,6 +398,39 @@ private:
         }
     }
 
+    void drawTurnRings(const Match& match) const {
+        MatchPhase phase = match.getPhase();
+        bool isPlayablePhase = (phase == MatchPhase::RegularTime || phase == MatchPhase::ExtraTime);
+        if (!isPlayablePhase || match.isAnyObjectMoving()) return;
+
+        Side turn = match.getCurrentTurn();
+        const Team& activeTeam = (turn == Side::Left)
+            ? match.getLeftTeam()
+            : match.getRightTeam();
+
+        Color fillColor = (turn == Side::Left)
+            ? Color{ 70, 195, 255, 255 }
+            : Color{ 255, 25, 25, 255 };
+
+        Color borderColor = (turn == Side::Left)
+            ? Color{ 30, 130, 220, 255 }
+            : Color{ 220, 0, 15, 255 };
+
+        float t = static_cast<float>(GetTime());
+        float pulse = 0.5f + 0.5f * std::sin(t * 4.5f);
+
+        float fillAlpha   = 0.55f + pulse * 0.25f;
+        float borderAlpha = 0.80f + pulse * 0.20f;
+
+        for (const auto& puck : activeTeam.getPucks()) {
+            Vector2 pos = puck.getPosition();
+            float r = puck.getRadius() + 8.0f + pulse * 5.0f;
+
+            DrawCircleV(pos, r, Fade(fillColor, fillAlpha));
+            DrawRing(pos, r - 2.0f, r + 1.0f, 0.0f, 360.0f, 32, Fade(borderColor, borderAlpha));
+        }
+    }
+
 public:
     MatchRenderer(Texture2D stadium, Texture2D pitch, Texture2D ball, Texture2D goal, ScoreboardTextures sc, Font euroFont, int vWidth = 1280, int vHeight = 720)
         : stadiumTex(stadium), pitchTex(pitch), ballTex(ball), goalTex(goal), font(euroFont),
@@ -452,6 +485,8 @@ public:
         Rectangle ballDst = { bPos.x, bPos.y, bR * 2.0f, bR * 2.0f };
         Vector2 ballOrigin = { bR, bR };
         DrawTexturePro(ballTex, ballSrc, ballDst, ballOrigin, 0.0f, WHITE);
+
+        drawTurnRings(match);
 
         match.getLeftTeam().drawPucks();
         match.getRightTeam().drawPucks();
