@@ -25,6 +25,8 @@ int main() {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
     InitWindow(virtualWidth, virtualHeight, "Euro Ball");
     SetTargetFPS(60);
+    SetAudioStreamBufferSizeDefault(8192);
+    InitAudioDevice();
 
     RenderTexture2D target = LoadRenderTexture(virtualWidth, virtualHeight);
     SetTextureFilter(target.texture, TEXTURE_FILTER_BILINEAR);
@@ -117,6 +119,7 @@ int main() {
                            22.0f, 2.0f, Fade(WHITE, 0.85f));
 
                 if (IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER)) {
+                    renderer.reset();
                     if (inTournamentMatch) {
                         tournament.recordUserMatchResult(
                             currentMatch->getScoreLeft(),
@@ -148,6 +151,7 @@ int main() {
 
     UnloadRenderTexture(target);
     assets.unloadAll();
+    CloseAudioDevice();
     CloseWindow();
     return 0;
 }

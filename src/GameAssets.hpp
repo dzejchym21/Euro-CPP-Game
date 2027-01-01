@@ -37,6 +37,13 @@ private:
     ScoreboardTextures scoreboards{};
     Font mainFont{};
 
+    Sound crowdSfx{};
+    Sound goalSfx{};
+    Sound drumSfx{};
+    Sound whistleSfx{};
+    Sound endWhistleSfx{};
+    Sound introSfx{};
+
     static Texture2D loadTextureFiltered(const std::string& path, bool useMipmaps = true) {
         if (!FileExists(path.c_str())) return Texture2D{};
         Texture2D tex = LoadTexture(path.c_str());
@@ -72,6 +79,17 @@ public:
             .goalBanner2 = loadTextureFiltered("assets/scoreboard/scoreboard2.png"),
             .endOverlay  = loadTextureFiltered("assets/scoreboard/endMatch.png")
         };
+
+        crowdSfx = LoadSound("assets/audio/crowd1.wav");
+        SetSoundVolume(crowdSfx, 1.0f);
+        goalSfx = LoadSound("assets/audio/goal1.wav");
+        SetSoundVolume(goalSfx, 0.75f);
+        drumSfx = LoadSound("assets/audio/drums.wav");
+        SetSoundVolume(drumSfx, 0.35f);
+
+        whistleSfx = LoadSound("assets/audio/whistle.wav");
+        endWhistleSfx = LoadSound("assets/audio/endWhistle.wav");
+        introSfx = LoadSound("assets/audio/intro.wav");
 
         std::ifstream file(teamsJsonPath);
         if (!file.is_open()) {
@@ -126,7 +144,16 @@ public:
     Texture2D getFinalBg() const { return finalBgTex; }
 
     MatchRenderer createMatchRenderer(int vWidth = 1280, int vHeight = 720) const {
-        return MatchRenderer(stadiumTex, pitchTex, ballTex, goalTex, scoreboards, mainFont, vWidth, vHeight);
+        Audio sounds = {
+            .crowd = crowdSfx,
+            .goal = goalSfx,
+            .drums = drumSfx,
+            .whistle = whistleSfx,
+            .endWhistle = endWhistleSfx,
+            .intro = introSfx,
+        };
+
+        return MatchRenderer(stadiumTex, pitchTex, ballTex, goalTex, scoreboards, mainFont, sounds, vWidth, vHeight);
     }
 
     void unloadAll() {
@@ -154,5 +181,11 @@ public:
         if (scoreboards.goalBanner2.id > 0) UnloadTexture(scoreboards.goalBanner2);
         if (scoreboards.endOverlay.id > 0) UnloadTexture(scoreboards.endOverlay);
         if (mainFont.texture.id > 0) UnloadFont(mainFont);
+        if (crowdSfx.frameCount > 0) UnloadSound(crowdSfx);
+        if (goalSfx.frameCount > 0) UnloadSound(goalSfx);
+        if (drumSfx.frameCount > 0) UnloadSound(drumSfx);
+        if (whistleSfx.frameCount > 0) UnloadSound(whistleSfx);
+        if (endWhistleSfx.frameCount > 0) UnloadSound(endWhistleSfx);
+        if (introSfx.frameCount > 0) UnloadSound(introSfx);
     }
 };

@@ -14,6 +14,17 @@ struct ScoreboardTextures {
     Texture2D endOverlay{};
 };
 
+struct Audio {
+    Sound crowd{};
+    Sound goal{};
+    Sound drums{};
+    Sound whistle{};
+    Sound endWhistle{};
+    Sound intro{};
+    // Sound miss{};
+    // Sound kick{};
+};
+
 class MatchRenderer {
 private:
     Texture2D stadiumTex;
@@ -25,6 +36,13 @@ private:
     Texture2D goalBannerTex2;
     Texture2D endOverlayTex;
     Font font;
+
+    Audio sounds;
+
+    MatchPhase prevPhase = MatchPhase::Intro;
+    float drumTimer = 10.0f;
+    float introMusicVol = 0.0f;
+    float crowdVol = 1.0f;
 
     int virtualWidth;
     int virtualHeight;
@@ -432,8 +450,8 @@ private:
     }
 
 public:
-    MatchRenderer(Texture2D stadium, Texture2D pitch, Texture2D ball, Texture2D goal, ScoreboardTextures sc, Font euroFont, int vWidth = 1280, int vHeight = 720)
-        : stadiumTex(stadium), pitchTex(pitch), ballTex(ball), goalTex(goal), font(euroFont),
+    MatchRenderer(Texture2D stadium, Texture2D pitch, Texture2D ball, Texture2D goal, ScoreboardTextures sc, Font euroFont, Audio sounds, int vWidth = 1280, int vHeight = 720)
+        : stadiumTex(stadium), pitchTex(pitch), ballTex(ball), goalTex(goal), font(euroFont), sounds(sounds),
           virtualWidth(vWidth), virtualHeight(vHeight) {
         scoreBoardTex = sc.matchHud;
         goalBannerTex1 = sc.goalBanner1;
@@ -444,10 +462,77 @@ public:
     void reset() {
         introSlideProgress = 0.0f;
         goalAnimTimer = 0.0f;
+        endAnimTimer = 0.0f;
+        prevPhase = MatchPhase::Intro;
+        introMusicVol = 0.0f;
+        crowdVol = 0.35f;
+        drumTimer = static_cast<float>(GetRandomValue(8, 18));
+
+        if (sounds.crowd.frameCount > 0) StopSound(sounds.crowd);
+        if (sounds.drums.frameCount > 0) StopSound(sounds.drums);
+        if (sounds.intro.frameCount > 0) StopSound(sounds.intro);
+        if (sounds.whistle.frameCount > 0) StopSound(sounds.whistle);
+        if (sounds.endWhistle.frameCount > 0) StopSound(sounds.endWhistle);
     }
 
     void update(float dt, const Match& match) {
+        MatchPhase curPhase = match.getPhase();
+
+        if (curPhase == MatchPhase::Intro) {
+            if (sounds.intro.frameCount > 0 && !IsSoundPlaying(sounds.intro)) {
+                PlaySound(sounds.intro);
+            }
+            introMusicVol = std::min(1.0f, introMusicVol + dt * 1.5f);
+            crowdVol = 0.35f;
+        } else {
+            introMusicVol = std::max(0.0f, introMusicVol - dt * 0.8f);
+            crowdVol = std::min(1.0f, crowdVol + dt * 0.5f);
+
+            if (introMusicVol <= 0.01f && sounds.intro.frameCount > 0 && IsSoundPlaying(sounds.intro)) {
+                StopSound(sounds.intro);
+            }
+        }
+
+        if (sounds.intro.frameCount > 0) SetSoundVolume(sounds.intro, introMusicVol * 0.80f);
+        if (sounds.crowd.frameCount > 0)     SetSoundVolume(sounds.crowd, crowdVol);
+
+        if (curPhase != prevPhase) {
+            if ((prevPhase == MatchPhase::Intro && curPhase == MatchPhase::RegularTime) ||
+                (prevPhase == MatchPhase::GoalCelebration && (curPhase == MatchPhase::RegularTime || curPhase == MatchPhase::ExtraTime)) ||
+                (prevPhase == MatchPhase::RegularTime && curPhase == MatchPhase::ExtraTime) ||
+                curPhase == MatchPhase::PenaltyShootout) {
+                if (sounds.whistle.frameCount > 0) PlaySound(sounds.whistle);
+            }
+
+            if (curPhase == MatchPhase::Finished) {
+                if (sounds.endWhistle.frameCount > 0) PlaySound(sounds.endWhistle);
+            }
+        }
+
+        if (curPhase != MatchPhase::Finished) {
+            if (sounds.crowd.frameCount > 0 && !IsSoundPlaying(sounds.crowd)) {
+                PlaySound(sounds.crowd);
+            }
+        } else {
+            if (sounds.crowd.frameCount > 0 && IsSoundPlaying(sounds.crowd)) {
+                StopSound(sounds.crowd);
+            }
+        }
+
+        if (curPhase == MatchPhase::RegularTime || curPhase == MatchPhase::ExtraTime) {
+            drumTimer -= dt;
+            if (drumTimer <= 0.0f) {
+                if (sounds.drums.frameCount > 0 && !IsSoundPlaying(sounds.drums)) {
+                    PlaySound(sounds.drums);
+                }
+                drumTimer = static_cast<float>(GetRandomValue(12, 28));
+            }
+        }
+
         if (match.getPhase() == MatchPhase::GoalCelebration) {
+            if (prevPhase != MatchPhase::GoalCelebration && sounds.goal.frameCount > 0) {
+                PlaySound(sounds.goal);
+            }
             introSlideProgress = std::max(0.0f, introSlideProgress - dt * 3.5f);
             goalAnimTimer += dt;
             endAnimTimer = 0.0f;
@@ -460,6 +545,8 @@ public:
             goalAnimTimer = 0.0f;
             endAnimTimer = 0.0f;
         }
+
+        prevPhase = curPhase;
     }
 
     void draw(const Match& match) const {

@@ -392,7 +392,7 @@ public:
 
         if (phase == MatchPhase::Intro) {
             stateTimer += dt;
-            if (stateTimer >= 1.5f) {
+            if (stateTimer >= 6.5f) {
                 stateTimer = 0.0f;
                 phase = MatchPhase::RegularTime;
             }
