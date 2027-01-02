@@ -100,6 +100,7 @@ int main() {
                         tourHub.getSelectedFormation(),
                         tourHub.getSelectedDurationSeconds()
                         ));
+                currentMatch->setMatchType(tournament.getTournamentMatchType());
                 renderer.reset();
                 state = GameState::Playing;
             } else if (action == HubAction::SimulateRest) {

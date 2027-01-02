@@ -413,6 +413,16 @@ public:
         }
     }
 
+    MatchType getTournamentMatchType() const {
+        switch (stage) {
+            case TournamentStage::GroupStage: return MatchType::GroupStage;
+            case TournamentStage::QuarterFinals: return MatchType::Quarterfinal;
+            case TournamentStage::SemiFinals: return MatchType::Semifinal;
+            case TournamentStage::Final: return MatchType::Final;
+            default: return MatchType::QuickMatch;
+        }
+    }
+
     const std::string& getUserTeamCode() const { return userTeamCode; }
     TournamentStage getStage() const { return stage; }
     int getCurrentMatchday() const { return currentMatchday; }

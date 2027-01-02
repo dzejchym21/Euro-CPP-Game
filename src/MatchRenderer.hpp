@@ -8,6 +8,7 @@
 #include <string>
 
 struct ScoreboardTextures {
+    Texture2D introCard{};
     Texture2D matchHud{};
     Texture2D goalBanner1{};
     Texture2D goalBanner2{};
@@ -31,6 +32,7 @@ private:
     Texture2D pitchTex;
     Texture2D goalTex;
     Texture2D ballTex;
+    Texture2D introCardTex;
     Texture2D scoreBoardTex;
     Texture2D goalBannerTex1;
     Texture2D goalBannerTex2;
@@ -47,6 +49,7 @@ private:
     int virtualWidth;
     int virtualHeight;
     float introSlideProgress = 0.0f;
+    float introAnimTimer = 0.0f;
     float goalAnimTimer = 0.0f;
     float endAnimTimer = 0.0f;
 
@@ -69,6 +72,142 @@ private:
             }
         }
         return result;
+    }
+
+    void drawIntro(const Match& match) const {
+        if (match.getPhase() != MatchPhase::Intro) return;
+
+        const float startDelay = 0.50f;
+        const float totalDuration = 6.0f;
+
+        float centerX = virtualWidth * 0.5f;
+        float centerY = virtualHeight * 0.5f;
+
+        float exitAlpha = 1.0f;
+        if (introAnimTimer > totalDuration - 0.55f) {
+            exitAlpha = std::clamp((totalDuration - introAnimTimer) / 0.55f, 0.0f, 1.0f);
+        }
+
+        float t = introAnimTimer - startDelay;
+        if (t < 0.0f) return;
+
+        float bgFade = std::clamp(t / 0.25f, 0.0f, 1.0f);
+        DrawRectangle(0, 0, virtualWidth, virtualHeight, Fade(BLACK, 0.55f * bgFade * exitAlpha));
+
+        float cardH = virtualHeight * 0.90f;
+        float cardW = (introCardTex.height > 0)
+            ? cardH * (static_cast<float>(introCardTex.width) / static_cast<float>(introCardTex.height))
+            : 710.0f;
+        float cardX = centerX - cardW * 0.5f;
+        float cardY = centerY - cardH * 0.5f;
+
+        float pCard = std::clamp(t / 0.45f, 0.0f, 1.0f);
+        float cardSmooth = easeOutCubic(pCard);
+
+        if (introCardTex.id > 0 && cardSmooth > 0.01f) {
+            float curW = cardW * cardSmooth;
+            float curH = cardH * (0.35f + 0.65f * cardSmooth);
+
+            Rectangle src = { 0.0f, 0.0f, static_cast<float>(introCardTex.width), static_cast<float>(introCardTex.height) };
+            Rectangle dst = { centerX - curW * 0.5f, centerY - curH * 0.5f, curW, curH };
+            DrawTexturePro(introCardTex, src, dst, { 0.0f, 0.0f }, 0.0f, Fade(WHITE, exitAlpha));
+        }
+
+        if (t < 0.35f) {
+            float flashProgress = t / 0.35f;
+            float flashRadius = 30.0f + flashProgress * 360.0f;
+            unsigned char flashAlpha = static_cast<unsigned char>(235.0f * (1.0f - flashProgress));
+
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawCircleGradient(static_cast<int>(centerX),
+                               static_cast<int>(centerY),
+                               flashRadius,
+                               Color{ 255, 235, 160, flashAlpha },
+                               Color{ 255, 180, 60, 0 });
+            EndBlendMode();
+        }
+
+        if (t > 0.30f) {
+            float flagTime = t - 0.30f;
+            float pFlag = std::clamp(flagTime / 0.30f, 0.0f, 1.0f);
+            float popScale = easeOutCubic(pFlag);
+
+            float swingAngle = 25.0f * std::exp(-4.0f * flagTime) * std::sin(15.0f * flagTime);
+            float windAngle  = 1.8f * std::sin(static_cast<float>(GetTime()) * 2.5f);
+
+            float flagScale = 0.085f;
+
+            Texture2D leftFlag = match.getLeftTeam().getFlagTexture();
+            if (leftFlag.id > 0) {
+                float fW = leftFlag.width * flagScale;
+                float fH = leftFlag.height * flagScale;
+                float targetLX = cardX + cardW * 0.24f;
+                float targetLY = cardY + cardH * 0.32f;
+
+                float curLX = centerX + (targetLX - centerX) * popScale;
+                float curLY = centerY + (targetLY - centerY) * popScale;
+
+                Rectangle srcL = { 0.0f, 0.0f, static_cast<float>(leftFlag.width), static_cast<float>(leftFlag.height) };
+                Rectangle dstL = { curLX, curLY, fW * popScale, fH * popScale };
+                Vector2 originL = { (fW * 0.5f) * popScale, (fH * 0.5f) * popScale };
+                DrawTexturePro(leftFlag, srcL, dstL, originL, -swingAngle + windAngle, Fade(WHITE, exitAlpha));
+            }
+
+            Texture2D rightFlag = match.getRightTeam().getRightFlagTexture();
+            if (rightFlag.id > 0) {
+                float fW = rightFlag.width * flagScale;
+                float fH = rightFlag.height * flagScale;
+                float targetRX = cardX + cardW * 0.76f;
+                float targetRY = cardY + cardH * 0.68f;
+
+                float curRX = centerX + (targetRX - centerX) * popScale;
+                float curRY = centerY + (targetRY - centerY) * popScale;
+
+                Rectangle srcR = { 0.0f, 0.0f, static_cast<float>(rightFlag.width), static_cast<float>(rightFlag.height) };
+                Rectangle dstR = { curRX, curRY, fW * popScale, fH * popScale };
+                Vector2 originR = { (fW * 0.5f) * popScale, (fH * 0.5f) * popScale };
+                DrawTexturePro(rightFlag, srcR, dstR, originR, swingAngle + windAngle, Fade(WHITE, exitAlpha));
+            }
+        }
+
+        if (t > 0.60f) {
+            float textAlpha = std::clamp((t - 0.60f) / 0.35f, 0.0f, 1.0f) * exitAlpha;
+
+            Color whiteCol  = Fade(WHITE, textAlpha);
+            Color yellowCol = Fade(Color{ 255, 220, 40, 255 }, textAlpha);
+            Color shadowCol = Fade(BLACK, textAlpha * 0.75f);
+            float spacing = 2.5f;
+
+            const char* stageText = match.getMatchType();
+            float stageSize = 36.0f;
+            Vector2 stageSz = MeasureTextEx(font, stageText, stageSize, spacing);
+            float stageX = centerX - stageSz.x * 0.5f;
+            float stageY = cardY + 34.0f;
+            DrawTextEx(font, stageText, { stageX + 2.0f, stageY + 2.0f }, stageSize, spacing, shadowCol);
+            DrawTextEx(font, stageText, { stageX, stageY }, stageSize, spacing, whiteCol);
+
+            std::string leftName = toUpper(match.getLeftTeam().getName());
+            float nameSize = 44.0f;
+            float leftTextX = centerX - 10.0f;
+            float leftTextY = cardY + cardH * 0.28f;
+            DrawTextEx(font, leftName.c_str(), { leftTextX + 2.0f, leftTextY + 2.0f }, nameSize, spacing, shadowCol);
+            DrawTextEx(font, leftName.c_str(), { leftTextX, leftTextY }, nameSize, spacing, whiteCol);
+
+            const char* vsText = "VS";
+            float vsSize = 38.0f;
+            Vector2 vsSz = MeasureTextEx(font, vsText, vsSize, spacing);
+            float vsX = centerX - vsSz.x * 0.5f;
+            float vsY = centerY - vsSz.y * 0.5f;
+            DrawTextEx(font, vsText, { vsX + 2.0f, vsY + 2.0f }, vsSize, spacing, shadowCol);
+            DrawTextEx(font, vsText, { vsX, vsY }, vsSize, spacing, yellowCol);
+
+            std::string rightName = toUpper(match.getRightTeam().getName());
+            Vector2 rSz = MeasureTextEx(font, rightName.c_str(), nameSize, spacing);
+            float rightTextX = centerX + 10.0f - rSz.x;
+            float rightTextY = cardY + cardH * 0.64f;
+            DrawTextEx(font, rightName.c_str(), { rightTextX + 2.0f, rightTextY + 2.0f }, nameSize, spacing, shadowCol);
+            DrawTextEx(font, rightName.c_str(), { rightTextX, rightTextY }, nameSize, spacing, whiteCol);
+        }
     }
 
     void drawScoreboard(const Match& match) const {
@@ -453,6 +592,7 @@ public:
     MatchRenderer(Texture2D stadium, Texture2D pitch, Texture2D ball, Texture2D goal, ScoreboardTextures sc, Font euroFont, Audio sounds, int vWidth = 1280, int vHeight = 720)
         : stadiumTex(stadium), pitchTex(pitch), ballTex(ball), goalTex(goal), font(euroFont), sounds(sounds),
           virtualWidth(vWidth), virtualHeight(vHeight) {
+        introCardTex = sc.introCard;
         scoreBoardTex = sc.matchHud;
         goalBannerTex1 = sc.goalBanner1;
         goalBannerTex2 = sc.goalBanner2;
@@ -466,6 +606,7 @@ public:
         prevPhase = MatchPhase::Intro;
         introMusicVol = 0.0f;
         crowdVol = 0.35f;
+        introAnimTimer = 0.0f;
         drumTimer = static_cast<float>(GetRandomValue(8, 18));
 
         if (sounds.crowd.frameCount > 0) StopSound(sounds.crowd);
@@ -479,12 +620,14 @@ public:
         MatchPhase curPhase = match.getPhase();
 
         if (curPhase == MatchPhase::Intro) {
+            introAnimTimer += dt;
             if (sounds.intro.frameCount > 0 && !IsSoundPlaying(sounds.intro)) {
                 PlaySound(sounds.intro);
             }
             introMusicVol = std::min(1.0f, introMusicVol + dt * 1.5f);
             crowdVol = 0.35f;
         } else {
+            introAnimTimer = 0.0f;
             introMusicVol = std::max(0.0f, introMusicVol - dt * 0.8f);
             crowdVol = std::min(1.0f, crowdVol + dt * 0.5f);
 
@@ -595,5 +738,6 @@ public:
         drawPenaltyHud(match);
         drawGoalBanner(match);
         drawEndOverlay(match);
+        drawIntro(match);
     }
 };

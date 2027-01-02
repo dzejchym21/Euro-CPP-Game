@@ -74,6 +74,7 @@ public:
         finalBgTex = loadTextureFiltered("assets/groups_bg1.png");
 
         scoreboards = ScoreboardTextures{
+            .introCard   = groupBgTex,
             .matchHud    = loadTextureFiltered("assets/scoreboard/matchScore.png"),
             .goalBanner1 = loadTextureFiltered("assets/scoreboard/scoreboard1.png"),
             .goalBanner2 = loadTextureFiltered("assets/scoreboard/scoreboard2.png"),
@@ -176,6 +177,7 @@ public:
         if (euroLogoTex.id > 0) UnloadTexture(euroLogoTex);
         if (trophyTex.id > 0) UnloadTexture(trophyTex);
         if (finalBgTex.id > 0) UnloadTexture(finalBgTex);
+        if (scoreboards.introCard.id > 0) UnloadTexture(scoreboards.introCard);
         if (scoreboards.matchHud.id > 0) UnloadTexture(scoreboards.matchHud);
         if (scoreboards.goalBanner1.id > 0) UnloadTexture(scoreboards.goalBanner1);
         if (scoreboards.goalBanner2.id > 0) UnloadTexture(scoreboards.goalBanner2);

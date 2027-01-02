@@ -55,6 +55,14 @@ enum class PenaltySubPhase {
     ResultPause
 };
 
+enum class MatchType {
+    QuickMatch,
+    GroupStage,
+    Quarterfinal,
+    Semifinal,
+    Final
+};
+
 struct PenaltyShootoutState {
     std::vector<PenaltyResult> leftKicks;
     std::vector<PenaltyResult> rightKicks;
@@ -84,6 +92,8 @@ private:
 
     MatchPhase phase = MatchPhase::Intro;
     MatchPhase phaseBeforeGoal = MatchPhase::RegularTime;
+
+    MatchType type = MatchType::QuickMatch;
 
     int scoreLeft = 0;
     int scoreRight = 0;
@@ -392,7 +402,7 @@ public:
 
         if (phase == MatchPhase::Intro) {
             stateTimer += dt;
-            if (stateTimer >= 6.5f) {
+            if (stateTimer >= 7.5f) {
                 stateTimer = 0.0f;
                 phase = MatchPhase::RegularTime;
             }
@@ -440,6 +450,25 @@ public:
         updatePhysics(dt);
         checkGoals();
         updateClockAndPhase();
+    }
+
+    void setMatchType(MatchType matchType) { type = matchType;}
+
+    const char* getMatchType() const {
+        switch (type) {
+            case MatchType::QuickMatch:
+                return "QUICK MATCH";
+            case MatchType::GroupStage:
+                return "GROUP STAGE";
+            case MatchType::Quarterfinal:
+                return "QUARTERFINAL";
+            case MatchType::Semifinal:
+                return "SEMIFINAL";
+            case MatchType::Final:
+                return "FINAL";
+            default:
+                return "UNKNOWN";
+        }
     }
 
     const Team& getLeftTeam() const { return leftTeam; }
